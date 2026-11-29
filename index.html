@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Note di casa in casa</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Note casa">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* VOICE: strumento da campo, asciutto, leggibile con una mano mentre si cammina
+   IDEA: il blocchetto del giro, una riga per civico, raggruppato per via come un cartello stradale
+   PICTURE: lo strumento stesso: inserimento rapido in alto, elenco per via sotto
+   COLOUR and TYPE: bianco, nero, arancio #e0670b per gli assenti, blu cartello #1f4fd1 per gli interessati, giallo #ffe600 solo sul fuoco; font di sistema (funziona offline)
+   LAYOUT: una colonna, pulsanti grandi da pollice, contatori fissi in alto */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#f2f2ef);--mut:light-dark(#5f5f5a,#a9a9a3);--line:light-dark(#e4e4e0,#333331);--card:light-dark(#f6f6f3,#232322);--abs:#e0670b;--absInk:#fff;--absBg:light-dark(#fdf0e6,#3a2615);--int:#1f4fd1;--intInk:#fff;--intBg:light-dark(#e9effc,#17223d);--no:light-dark(#4d4d49,#8a8a84);--rip:#a3227a;--ripBg:light-dark(#f8e9f3,#35172b);--noBg:light-dark(#efefec,#2a2a28);--acc:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 80px) env(safe-area-inset-left)}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top);margin-top:calc(-1 * env(safe-area-inset-top))}
+.top{display:flex;align-items:center;gap:12px;padding:12px 0}
+h1{font-size:20px;line-height:1.1;margin:0;font-weight:700;flex:1}
+.sm.warn{background:var(--abs);color:#fff;border-color:var(--abs);font-weight:700}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding-bottom:10px}
+.tab{min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;font-size:12px;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;cursor:pointer}
+.tab b{font-size:19px}.tab[data-f=rip] b{color:var(--rip)}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+form.add{padding:16px 0 8px;display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:8px}
+.row.r2{grid-template-columns:110px minmax(0,1fr)}
+.tsel{width:100%;font:inherit;font-size:16px;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
+label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
+input,textarea{width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:48px}
+textarea{min-height:48px;resize:vertical}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.big{min-height:60px;border:0;border-radius:12px;font:inherit;font-size:18px;font-weight:700;cursor:pointer}
+.b-abs{background:var(--abs);color:var(--absInk)}.b-int{background:var(--int);color:var(--intInk)}.b-no{background:var(--no);color:#fff}.b-rip{background:var(--rip);color:#fff}
+.big:active{transform:scale(.98)}
+.hint{font-size:13px;color:var(--mut);margin:0}
+.search{margin:8px 0 4px}
+.terrh{margin:26px 0 0;padding:10px 12px;border-radius:10px;background:var(--ink);color:var(--bg);display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:18px}
+.terrh span{font-size:13px;font-weight:400;opacity:.8}
+.tt{width:100%;border-collapse:collapse;font-size:14px}
+.tt th{font-size:11px;color:var(--mut);text-align:right;padding:4px 3px;font-weight:700}.tt th:first-child{text-align:left}
+.tt td{padding:9px 3px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}.tt td:first-child{text-align:left;white-space:normal}
+.tt tbody tr{cursor:pointer}.tt tbody tr:hover,.tt tr.sel{background:var(--card)}
+.tt td b{font-size:16px}.tt small{display:block;color:var(--mut);font-size:12px}
+.c-abs{color:var(--abs);font-weight:700}.c-rip{color:var(--rip);font-weight:700}.c-int{color:var(--int);font-weight:700}.c-no{color:var(--no);font-weight:700}
+.street{flex-wrap:wrap;margin:18px 0 6px;font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px;border-bottom:2px solid var(--ink);padding-bottom:4px}
+.street span{font-weight:400;color:var(--mut);font-size:13px;white-space:nowrap}
+ul{list-style:none;margin:0;padding:0}
+li.it{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 10px 10px 6px;margin:6px 0;border-radius:10px;border-left:6px solid var(--line)}
+li.it.abs{background:var(--absBg);border-left-color:var(--abs)}li.it.int{background:var(--intBg);border-left-color:var(--int)}li.it.no{background:var(--noBg);border-left-color:var(--no)}li.it.rip{background:var(--ripBg);border-left-color:var(--rip)}
+.tab[data-f=abs] b{color:var(--abs)}.tab[data-f=int] b{color:var(--int)}.tab[aria-pressed=true] b{color:inherit}
+.num{font-size:20px;font-weight:700;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin-right:6px}
+.t-abs{background:var(--abs);color:var(--absInk)}.t-int{background:var(--int);color:var(--intInk)}.t-no{background:var(--no);color:#fff}.t-rip{background:var(--rip);color:#fff}
+.meta{font-size:13px;color:var(--mut)}
+.note{font-size:15px;margin-top:2px;overflow-wrap:anywhere}
+.acts{display:flex;gap:6px}
+.sm{min-height:44px;min-width:44px;padding:0 10px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.empty{padding:40px 0;text-align:center;color:var(--mut)}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,calc(100vw - 24px));background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:18px;display:grid;gap:12px}
+.dlg h2{margin:0;font-size:20px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.seg button{min-height:48px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.seg button[aria-pressed=true].sa{background:var(--abs);color:#fff;border-color:var(--abs)}
+.seg button[aria-pressed=true].si{background:var(--int);color:#fff;border-color:var(--int)}.seg button[aria-pressed=true].sr{background:var(--rip);color:#fff;border-color:var(--rip)}.seg button[aria-pressed=true].sn{background:var(--no);color:#fff;border-color:var(--no)}.seg button{font-size:14px;line-height:1.15;padding:4px}
+.drow{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.del{color:#c62828}
+.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;transition:transform .2s;z-index:10;max-width:calc(100vw - 24px)}
+.toast.on{transform:translateX(-50%) translateY(0)}
+.toast button{background:none;border:0;color:var(--acc);font:inherit;font-weight:700;min-height:40px;cursor:pointer}
+.camp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.panel{display:none;margin-top:8px;padding:12px;border:2px solid var(--ink);border-radius:14px;background:var(--card)}
+.panel.on{display:block}
+.pgrid{display:grid;gap:6px}
+.pgrid button{min-height:44px;border-radius:50%;aspect-ratio:1;max-width:52px;justify-self:center;width:100%;border:2px solid var(--mut);background:var(--bg);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+.pgrid button[aria-pressed=true]{background:var(--int);border-color:var(--int);color:#fff;font-weight:700}
+.pctl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;color:var(--mut);flex-wrap:wrap}
+.pctl span{display:flex;align-items:center;gap:4px}
+.pctl .sm{min-width:40px;min-height:40px;padding:0}
+.bell{display:block;font-size:13px;font-weight:700;color:var(--int)}
+.rt{width:100%;border-collapse:separate;border-spacing:3px;font-size:12px;table-layout:fixed}
+.rt th{font-weight:700;color:var(--mut);font-size:11px;padding:2px 0;text-align:center}
+.rt tbody th{text-align:left;white-space:nowrap;width:44px}
+.rc{text-align:center;border-radius:6px;padding:4px 0;line-height:1.1;background:color-mix(in srgb,var(--int) calc(var(--a,0)*100%),var(--card));color:var(--ink)}
+.rc b{display:block;font-size:12px}.rc small{font-size:10px;opacity:.75}
+.rc.hi{color:#fff}
+.rc.few{background:var(--card);color:var(--mut);outline:1px dashed var(--line)}
+.rc.none{background:transparent;color:var(--mut)}
+.rt tr.tot .rc,.rt td:last-child{outline:2px solid var(--line)}
+.legend{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend i{display:inline-block;width:60px;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--card),var(--int))}
+.foot{margin-top:28px;font-size:13px;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}.big:active{transform:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><h1>Note di casa in casa</h1><button type="button" class="sm" id="bkBtn">Backup</button></div>
+  <div class="tabs" role="group" aria-label="Filtro">
+    <button class="tab" data-f="all" aria-pressed="true"><b id="cAll">0</b>Tutti</button>
+    <button class="tab" data-f="abs" aria-pressed="false"><b id="cAbs">0</b>Assenti</button>
+    <button class="tab" data-f="rip" aria-pressed="false"><b id="cRip">0</b>Ripassare</button>
+    <button class="tab" data-f="int" aria-pressed="false"><b id="cInt">0</b>Interessati</button>
+    <button class="tab" data-f="no" aria-pressed="false"><b id="cNo">0</b>Non int.</button>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <form class="add" id="add" autocomplete="off">
+    <div class="row r2">
+      <div><label for="terr">Territorio n°</label><input id="terr" inputmode="numeric" placeholder="12" enterkeyhint="next"></div>
+      <div><label for="zona">Zona</label><input id="zona" list="zone" placeholder="Centro" autocapitalize="words" enterkeyhint="next"></div>
+    </div>
+    <datalist id="zone"></datalist>
+    <div class="row">
+      <div><label for="via">Via</label><input id="via" list="vie" placeholder="Via Roma" enterkeyhint="next" autocapitalize="words"></div>
+      <div><label for="civ">Civico</label><input id="civ" inputmode="text" placeholder="12/B" enterkeyhint="done"></div>
+    </div>
+    <datalist id="vie"></datalist>
+    <div>
+      <div class="camp">
+        <div><label for="camp">Campanello (colonna-riga, es. C1-1)</label><input id="camp" placeholder="C1-1" autocapitalize="characters"></div>
+        <button type="button" class="sm" id="pBtn" aria-expanded="false" style="min-height:48px">Pulsantiera</button>
+      </div>
+      <div class="panel" id="panel">
+        <div class="pctl">
+          <span>Colonne <button type="button" class="sm" data-p="c-">−</button><b id="pC">2</b><button type="button" class="sm" data-p="c+">+</button></span>
+          <span>Righe <button type="button" class="sm" data-p="r-">−</button><b id="pR">6</b><button type="button" class="sm" data-p="r+">+</button></span>
+        </div>
+        <div class="pgrid" id="pgrid"></div>
+        <p class="hint" style="margin-top:8px">Tocca il pulsante come lo vedi: colonna 1 a sinistra, riga 1 in alto.</p>
+      </div>
+    </div>
+    <div><label for="nota">Nota (facoltativa)</label><textarea id="nota" rows="1" placeholder="Es. ripassare sabato mattina, citofono rotto…"></textarea></div>
+    <div class="btns">
+      <button type="button" class="big b-abs" data-s="abs">Assente</button>
+      <button type="button" class="big b-int" data-s="int">Interessato</button>
+      <button type="button" class="big b-rip" data-s="rip">Ripassare</button>
+      <button type="button" class="big b-no" data-s="no">Non interessato</button>
+    </div>
+    <p class="hint">Territorio e zona restano impostati per tutto il giro. Dopo ogni salvataggio via e civico restano compilati se hai indicato un campanello (così passi al successivo dello stesso portone), altrimenti resta solo la via.</p>
+  </form>
+  <input class="search" id="q" type="search" placeholder="Cerca via, civico, campanello o nota" aria-label="Cerca">
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:4px"><select class="tsel" id="tFil" aria-label="Territorio da mostrare"></select><button type="button" class="sm" id="tBtn" style="min-height:48px">Territori</button></div>
+  <button type="button" class="sm" id="rBtn" style="width:100%;min-height:48px;margin:0 0 6px">Report: giorni e orari migliori</button>
+  <button type="button" class="sm pri" id="pdfBtn" style="width:100%;min-height:48px;margin:6px 0">Crea PDF assenti e da ripassare</button>
+  <div id="list"></div>
+  <p class="foot">I dati restano solo su questo telefono: non vengono inviati a nessuno. Se perdi il telefono o cancelli l'app, si perdono: fai un backup ogni tanto (il pulsante diventa arancione dopo 7 giorni senza backup).</p>
+</main>
+
+<dialog id="dlg"><form class="dlg" method="dialog" id="ef">
+  <h2>Modifica visita</h2>
+  <div class="row r2">
+    <div><label for="eTerr">Territorio n°</label><input id="eTerr" inputmode="numeric"></div>
+    <div><label for="eZona">Zona</label><input id="eZona" list="zone" autocapitalize="words"></div>
+  </div>
+  <div class="row">
+    <div><label for="eVia">Via</label><input id="eVia" list="vie" autocapitalize="words"></div>
+    <div><label for="eCiv">Civico</label><input id="eCiv"></div>
+  </div>
+  <div><label for="eCamp">Campanello</label><input id="eCamp" autocapitalize="characters"></div>
+  <div class="seg"><button type="button" class="sa" data-s="abs">Assente</button><button type="button" class="si" data-s="int">Interessato</button><button type="button" class="sr" data-s="rip">Ripassare</button><button type="button" class="sn" data-s="no">Non interessato</button></div>
+  <div><label for="eNota">Nota</label><textarea id="eNota" rows="3"></textarea></div>
+  <p class="meta" id="eMeta"></p>
+  <div class="drow">
+    <button type="button" class="sm del" id="eDel">Elimina</button>
+    <span style="display:flex;gap:8px"><button type="button" class="sm" id="eCancel">Annulla</button><button type="button" class="sm pri" id="eSave">Salva</button></span>
+  </div>
+</form></dialog>
+
+<dialog id="pdlg"><form class="dlg" method="dialog">
+  <h2>PDF da ripassare</h2>
+  <p class="meta" id="pInfo"></p>
+  <div><label for="pTerr">Territorio</label><select id="pTerr" class="tsel"></select></div>
+  <div><label for="pVia">Via</label><select id="pVia" style="width:100%;font:inherit;font-size:17px;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px"></select></div>
+  <label style="display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);min-height:44px"><input type="checkbox" id="pAbs" checked style="width:22px;min-height:22px;height:22px"> Assenti</label>
+  <label style="display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);min-height:44px"><input type="checkbox" id="pRip" checked style="width:22px;min-height:22px;height:22px"> Da ripassare (hanno accettato una pubblicazione)</label>
+  <label style="display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);min-height:44px"><input type="checkbox" id="pNote" style="width:22px;min-height:22px;height:22px"> Includi le note</label>
+  <label style="display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);min-height:44px"><input type="checkbox" id="pPan" checked style="width:22px;min-height:22px;height:22px"> Disegna i campanelli come pulsantiera</label>
+  <p class="hint">Le note possono contenere dettagli personali: includile solo se chi riceve il PDF ne ha bisogno.</p>
+  <p class="meta" id="pMsg" role="status"></p>
+  <div class="drow"><span></span><span style="display:flex;gap:8px"><button type="button" class="sm" id="pCancel">Chiudi</button><button type="button" class="sm pri" id="pGo">Crea e condividi</button></span></div>
+</form></dialog>
+
+<dialog id="bdlg"><div class="dlg">
+  <h2>Backup</h2>
+  <p class="meta" id="bkInfo"></p>
+  <button type="button" class="sm pri" id="bkSave" style="min-height:48px">Crea backup e salvalo</button>
+  <label class="sm" for="bkFile" style="display:flex;align-items:center;justify-content:center;min-height:48px;color:var(--ink);font-size:14px;margin:0">Ripristina da un file di backup</label>
+  <input type="file" id="bkFile" accept=".json,application/json" style="display:none">
+  <p class="hint">Il ripristino aggiunge le visite del file a quelle presenti, senza cancellare nulla. Serve anche per passare i dati su un altro telefono.</p>
+  <p class="meta" id="bkMsg" role="status"></p>
+  <div class="drow"><span></span><button type="button" class="sm" id="bkClose">Chiudi</button></div>
+</div></dialog>
+
+<dialog id="rdlg"><div class="dlg">
+  <h2>Quando si trova la gente</h2>
+  <div><label for="rTerr">Territorio</label><select id="rTerr" class="tsel"></select></div>
+  <p class="meta" style="margin:0">Percentuale di passaggi in cui hai trovato qualcuno (segnato Interessato, Ripassare o Non interessato), per giorno e fascia oraria. Il numero piccolo è quanti passaggi. Le celle tratteggiate hanno meno di 3 passaggi: non fidarti.</p>
+  <div class="legend">0% <i></i> 100%</div>
+  <div id="rGrid"></div>
+  <div id="rBest"></div>
+  <p class="hint" id="rNote"></p>
+  <div class="drow"><span></span><button type="button" class="sm" id="rClose">Chiudi</button></div>
+</div></dialog>
+
+<dialog id="tdlg"><div class="dlg">
+  <h2>Riepilogo per territorio</h2>
+  <p class="meta" style="margin:0">Situazione attuale di ogni campanello (ultimo esito). Tocca un territorio per vedere solo quello.</p>
+  <div style="overflow-x:auto"><table class="tt"><thead><tr><th>Territorio</th><th>Civici</th><th class="c-abs">Ass.</th><th class="c-rip">Rip.</th><th class="c-int">Int.</th><th class="c-no">No</th><th>Trovati</th></tr></thead><tbody id="tBody"></tbody></table></div>
+  <p class="hint">"Trovati" è la percentuale di passaggi con qualcuno in casa, su tutti i passaggi registrati in quel territorio. "Ultimo" è l'ultima volta che ci sei passato.</p>
+  <div class="drow"><button type="button" class="sm" id="tAll">Mostra tutti</button><button type="button" class="sm" id="tClose">Chiudi</button></div>
+</div></dialog>
+
+<div class="toast" id="toast" role="status"><span id="toastT"></span><button id="toastB" type="button">Annulla</button></div>
+
+<script>
+{
+const KEY='giro.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let items={};           // id -> record (tombstones have deleted:true)
+let filter='all', query='', editId=null, editState='abs';
+
+function load(){try{items=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){items={}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+const live=()=>Object.values(items).filter(r=>!r.deleted);
+const fmt=t=>new Date(t).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const cnum=c=>{const m=String(c).match(/\d+/);return m?parseInt(m[0],10):1e9};
+const norm=v=>v.trim().replace(/\s+/g,' ');
+const cnt=rs=>{const nc=new Set(rs.map(r=>String(r.civico).toLowerCase())).size;const nb=rs.filter(r=>r.camp).length;
+  return `${nc} ${nc===1?'civico':'civici'}`+(nb?` · ${nb} ${nb===1?'campanello':'campanelli'}`:'')};
+const ST={abs:['Assente','assente'],rip:['Ripassare','da ripassare'],int:['Interessato','interessato'],no:['Non interessato','non interessato']};
+
+function put(r){r.updatedAt=Date.now();delete r.dirty;items[r.id]=r;save();render();try{bkInfo()}catch(e){}}
+
+let tSel='';
+const tKey=r=>String(r.terr||'');
+const tLbl=(t,z)=>t?`Territorio ${t}${z?' · '+z:''}`:(z?z:'Senza territorio');
+const sortR=(a,b)=>cnum(tKey(a))-cnum(tKey(b))||tKey(a).localeCompare(tKey(b))||a.via.localeCompare(b.via,'it')||cnum(a.civico)-cnum(b.civico)||String(a.civico).localeCompare(String(b.civico))||String(a.camp||'').localeCompare(String(b.camp||''),'it',{numeric:true});
+function terrs(list){const m=new Map();list.forEach(r=>{const k=tKey(r);if(!m.has(k)||(!m.get(k)&&r.zona))m.set(k,r.zona||'')});return [...m.entries()].sort((a,b)=>cnum(a[0])-cnum(b[0])||a[0].localeCompare(b[0]))}
+function render(){
+  const every=live();
+  const ts=terrs(every);
+  if(tSel&&!ts.some(([k])=>k===tSel))tSel='';
+  $('#tFil').innerHTML=`<option value="">Tutti i territori</option>`+ts.map(([k,z])=>`<option value="${esc(k)}"${k===tSel?' selected':''}>${esc(tLbl(k,z))}</option>`).join('');
+  const all=every.filter(r=>!tSel||tKey(r)===tSel);
+  $('#cAll').textContent=all.length;
+  $('#cAbs').textContent=all.filter(r=>r.stato==='abs').length;
+  $('#cInt').textContent=all.filter(r=>r.stato==='int').length;
+  $('#cRip').textContent=all.filter(r=>r.stato==='rip').length;
+  $('#cNo').textContent=all.filter(r=>r.stato==='no').length;
+  const vie=[...new Set(every.map(r=>r.via))].sort((a,b)=>a.localeCompare(b,'it'));
+  $('#vie').innerHTML=vie.map(v=>`<option value="${esc(v)}">`).join('');
+  $('#zone').innerHTML=[...new Set(every.map(r=>r.zona).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');
+  const q=query.toLowerCase();
+  const rows=all.filter(r=>(filter==='all'||r.stato===filter)&&(!q||(r.via+' '+r.civico+' '+(r.camp||'')+' '+(r.terr||'')+' '+(r.zona||'')+' '+(r.nota||'')).toLowerCase().includes(q))).sort(sortR);
+  if(!rows.length){$('#list').innerHTML=`<p class="empty">${all.length?'Nessuna visita con questo filtro.':'Nessuna visita ancora. Scrivi via e civico, poi tocca Assente o Interessato.'}</p>`;return}
+  const groups=new Map();rows.forEach(r=>{const k=tKey(r)+'|'+r.via;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)});
+  let lastT=null;
+  $('#list').innerHTML=[...groups.values()].map(rs=>{const via=rs[0].via;const k=tKey(rs[0]);let th='';
+    if(k!==lastT){lastT=k;const tr=rows.filter(r=>tKey(r)===k);const z=(tr.find(r=>r.zona)||{}).zona;th=`<h2 class="terrh">${esc(k?'Territorio '+k:'Senza territorio')}<span>${esc(z?z+' · ':'')}${cnt(tr)}</span></h2>`}
+    return th+`
+    <h3 class="street">${esc(via||'Senza via')}<span>${cnt(rs)}</span></h3>
+    <ul>${rs.map(r=>`<li class="it ${ST[r.stato]?r.stato:'int'}">
+      <div class="num">${esc(r.civico||'–')}${r.camp?`<span class="bell">${esc(r.camp)}</span>`:''}</div>
+      <div><span class="tag t-${ST[r.stato]?r.stato:'int'}">${(ST[r.stato]||ST.int)[0]}</span><span class="meta">${r.tentativi>1?esc(r.tentativi)+' passaggi · ':''}${esc(fmt(r.ultima||r.createdAt))}</span>
+      ${r.nota?`<div class="note">${esc(r.nota)}</div>`:''}</div>
+      <div class="acts">${r.stato==='abs'||r.stato==='rip'?`<button class="sm" data-a="again" data-id="${esc(r.id)}" aria-label="Ripassato, stesso esito">+1</button>`:''}<button class="sm" data-a="edit" data-id="${esc(r.id)}">Apri</button></div>
+    </li>`).join('')}</ul>`}).join('');
+}
+
+function add(stato){
+  const via=norm($('#via').value), civ=norm($('#civ').value), camp=norm($('#camp').value).toUpperCase(), nota=$('#nota').value.trim();
+  const terr=norm($('#terr').value), zona=norm($('#zona').value);
+  if(!via&&!civ){$('#via').focus();return}
+  const lc=s=>String(s||'').toLowerCase();
+  const dup=live().find(r=>lc(r.terr)===lc(terr)&&lc(r.via)===lc(via)&&lc(r.civico)===lc(civ)&&lc(r.camp)===lc(camp));
+  const lbl=`${via} ${civ}${camp?' '+camp:''}`;
+  const now=Date.now();
+  if(dup){
+    const prev=JSON.parse(JSON.stringify(dup));
+    dup.storia=(dup.storia&&dup.storia.length?dup.storia:[{t:dup.ultima||dup.createdAt,s:dup.stato,stimato:true}]).concat([{t:now,s:stato}]);
+    dup.tentativi=(dup.tentativi||1)+1;dup.stato=stato;dup.ultima=now;if(nota)dup.nota=dup.nota?dup.nota+' · '+nota:nota;
+    put(dup);toast(`${lbl}: aggiornato (${dup.tentativi}° passaggio)`,()=>put(prev));
+  }else{
+    const r={id:uid(),terr,zona,via,civico:civ,camp,stato,nota,tentativi:1,createdAt:now,ultima:now,storia:[{t:now,s:stato}]};
+    if(camp&&$('#panel').classList.contains('on'))r.pan={c:pc,r:pr};
+    put(r);toast(`${lbl}: ${ST[stato][1]}`,()=>{r.deleted=true;put(r)});
+  }
+  $('#nota').value='';
+  if(camp){$('#camp').value='';drawPanel()}else{$('#civ').value='';$('#civ').focus()}
+}
+
+/* ---- territorio e zona restano impostati ---- */
+try{const c=JSON.parse(localStorage.getItem('giro.ctx')||'null');if(c){$('#terr').value=c.t||'';$('#zona').value=c.z||''}}catch(e){}
+const saveCtx=()=>{try{localStorage.setItem('giro.ctx',JSON.stringify({t:norm($('#terr').value),z:norm($('#zona').value)}))}catch(e){}};
+$('#terr').addEventListener('change',()=>{saveCtx();const t=norm($('#terr').value);const k=terrs(live()).find(([x])=>x===t);if(k&&k[1]&&!norm($('#zona').value)){$('#zona').value=k[1];saveCtx()}});
+$('#zona').addEventListener('change',saveCtx);
+$('#tFil').addEventListener('change',e=>{tSel=e.target.value;render()});
+function tRender(){
+  const all=live();
+  $('#tBody').innerHTML=terrs(all).map(([k,z])=>{const rs=all.filter(r=>tKey(r)===k);const c=s=>rs.filter(r=>r.stato===s).length;
+    const ps=passes(rs);const found=ps.filter(p=>p.s!=='abs').length;const last=Math.max(...rs.map(r=>r.ultima||r.createdAt||0));
+    const nc=new Set(rs.map(r=>(r.via+'|'+r.civico).toLowerCase())).size;
+    return `<tr data-t="${esc(k)}"${k===tSel?' class="sel"':''}><td><b>${esc(k||'–')}</b><small>${esc(z||'')}${z?' · ':''}ultimo ${esc(new Date(last).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))}</small></td><td>${nc}</td><td class="c-abs">${c('abs')}</td><td class="c-rip">${c('rip')}</td><td class="c-int">${c('int')}</td><td class="c-no">${c('no')}</td><td>${ps.length?Math.round(found/ps.length*100)+'%':'–'}<small>${ps.length} pass.</small></td></tr>`}).join('')
+    ||'<tr><td colspan="7" class="meta">Nessuna visita ancora.</td></tr>';
+}
+const tClose=()=>{try{$('#tdlg').close()}catch(e){$('#tdlg').removeAttribute('open')}};
+$('#tBtn').addEventListener('click',()=>{tRender();try{$('#tdlg').showModal()}catch(e){$('#tdlg').setAttribute('open','')}});
+$('#tBody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-t]');if(!tr)return;tSel=tr.dataset.t;render();tClose();$('#list').scrollIntoView({behavior:'smooth'})});
+$('#tAll').addEventListener('click',()=>{tSel='';render();tClose()});
+$('#tClose').addEventListener('click',tClose);
+
+/* ---- pulsantiera ---- */
+let pc=2,pr=6;
+try{const s=JSON.parse(localStorage.getItem('giro.panel')||'null');if(s){pc=s.c;pr=s.r}}catch(e){}
+function drawPanel(){
+  $('#pC').textContent=pc;$('#pR').textContent=pr;
+  const g=$('#pgrid');g.style.gridTemplateColumns=`repeat(${pc},minmax(0,1fr))`;
+  const cur=norm($('#camp').value).toUpperCase();let h='';
+  for(let r=1;r<=pr;r++)for(let c=1;c<=pc;c++){const v=`C${c}-${r}`;h+=`<button type="button" data-v="${v}" aria-pressed="${cur===v}" aria-label="Colonna ${c} riga ${r}">${c}-${r}</button>`}
+  g.innerHTML=h;
+}
+$('#pBtn').addEventListener('click',()=>{const on=$('#panel').classList.toggle('on');$('#pBtn').setAttribute('aria-expanded',on);if(on)drawPanel()});
+$('#panel').addEventListener('click',e=>{
+  const p=e.target.closest('[data-p]');
+  if(p){const k=p.dataset.p;if(k==='c-')pc=Math.max(1,pc-1);if(k==='c+')pc=Math.min(6,pc+1);if(k==='r-')pr=Math.max(1,pr-1);if(k==='r+')pr=Math.min(20,pr+1);
+    try{localStorage.setItem('giro.panel',JSON.stringify({c:pc,r:pr}))}catch(e){}drawPanel();return}
+  const b=e.target.closest('[data-v]');if(b){$('#camp').value=b.dataset.v;drawPanel()}
+});
+$('#camp').addEventListener('input',()=>{if($('#panel').classList.contains('on'))drawPanel()});
+
+let tT;
+function toast(msg,undo){
+  $('#toastT').textContent=msg;const b=$('#toastB');b.style.display=undo?'':'none';
+  b.onclick=()=>{undo&&undo();$('#toast').classList.remove('on')};
+  $('#toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('#toast').classList.remove('on'),5000);
+}
+
+function openEdit(id){
+  const r=items[id];if(!r)return;editId=id;editState=r.stato;
+  $('#eVia').value=r.via;$('#eCiv').value=r.civico;$('#eTerr').value=r.terr||'';$('#eZona').value=r.zona||'';$('#eCamp').value=r.camp||'';$('#eNota').value=r.nota||'';
+  $('#eMeta').textContent=`Prima visita ${fmt(r.createdAt)} · ultima ${fmt(r.ultima||r.createdAt)} · ${r.tentativi||1} passaggi`;
+  segUpd();try{$('#dlg').showModal()}catch(e){$('#dlg').setAttribute('open','')}
+}
+function segUpd(){document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===editState))}
+function closeDlg(){try{$('#dlg').close()}catch(e){$('#dlg').removeAttribute('open')}}
+
+document.querySelectorAll('.btns .big').forEach(b=>b.addEventListener('click',()=>add(b.dataset.s)));
+$('#add').addEventListener('submit',e=>e.preventDefault());
+$('#civ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#civ').blur()}});
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{filter=t.dataset.f;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-pressed',x===t));render()}));
+$('#q').addEventListener('input',e=>{query=e.target.value;render()});
+$('#list').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;const r=items[b.dataset.id];if(!r)return;
+  if(b.dataset.a==='edit')return openEdit(r.id);
+  const prev=JSON.parse(JSON.stringify(r));r.tentativi=(r.tentativi||1)+1;r.ultima=Date.now();r.storia=(r.storia&&r.storia.length?r.storia:[{t:prev.ultima||prev.createdAt,s:prev.stato,stimato:true}]).concat([{t:r.ultima,s:r.stato}]);put(r);
+  toast(`${r.via} ${r.civico}${r.camp?' '+r.camp:''}: ${r.stato==='rip'?'ancora da ripassare':'ancora assente'} (${r.tentativi}° passaggio)`,()=>put(prev));
+});
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{editState=b.dataset.s;segUpd()}));
+$('#eCancel').addEventListener('click',closeDlg);
+$('#eSave').addEventListener('click',()=>{
+  const r=items[editId];if(!r)return closeDlg();
+  r.via=norm($('#eVia').value);r.civico=norm($('#eCiv').value);r.terr=norm($('#eTerr').value);r.zona=norm($('#eZona').value);r.camp=norm($('#eCamp').value).toUpperCase();r.nota=$('#eNota').value.trim();r.stato=editState;put(r);closeDlg();
+});
+$('#eDel').addEventListener('click',()=>{
+  const r=items[editId];if(!r)return closeDlg();
+  r.deleted=true;put(r);closeDlg();toast(`${r.via} ${r.civico}: eliminato`,()=>{r.deleted=false;put(r)});
+});
+
+/* ---- report: in quali giorni e orari si trova più gente ---- */
+const DAYS=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+const SLOTS=[[8,10],[10,12],[12,14],[14,16],[16,18],[18,20],[20,22]];
+const slotOf=h=>SLOTS.findIndex(([a,b])=>h>=a&&h<b);
+function passes(list){const out=[];for(const r of list){const st=r.storia&&r.storia.length?r.storia:[{t:r.ultima||r.createdAt,s:r.stato,stimato:true}];st.forEach(p=>out.push({...p,terr:tKey(r)}))}return out}
+function rpRender(){
+  const t=$('#rTerr').value;
+  const ps=passes(live().filter(r=>t==='*'||tKey(r)===t));
+  const grid=SLOTS.map(()=>DAYS.map(()=>({n:0,p:0})));const rowT=SLOTS.map(()=>({n:0,p:0})),colT=DAYS.map(()=>({n:0,p:0}));let fuori=0,stim=0;
+  for(const p of ps){const d=new Date(p.t);const di=(d.getDay()+6)%7,si=slotOf(d.getHours());if(p.stimato)stim++;if(si<0){fuori++;continue}
+    const ok=(p.s==='int'||p.s==='no'||p.s==='rip')?1:0;for(const c of [grid[si][di],rowT[si],colT[di]]){c.n++;c.p+=ok}}
+  const MIN=3;
+  const cell=(c,tag='td')=>{if(!c.n)return `<${tag} class="rc none">·</${tag}>`;const pct=Math.round(c.p/c.n*100);
+    const few=c.n<MIN;return `<${tag} class="rc${few?' few':(c.p/c.n>.55?' hi':'')}" style="--a:${few?0:(c.p/c.n).toFixed(2)}"><b>${pct}%</b><small>${c.n}</small></${tag}>`};
+  $('#rGrid').innerHTML=`<table class="rt"><thead><tr><th></th>${DAYS.map(d=>`<th>${d}</th>`).join('')}<th>Tot</th></tr></thead><tbody>${
+    SLOTS.map(([a,b],si)=>`<tr><th>${a}–${b}</th>${grid[si].map(c=>cell(c)).join('')}${cell(rowT[si])}</tr>`).join('')
+  }<tr class="tot"><th>Tot</th>${colT.map(c=>cell(c)).join('')}${cell({n:ps.length-fuori,p:colT.reduce((a,c)=>a+c.p,0)})}</tr></tbody></table>`;
+  const best=[];SLOTS.forEach(([a,b],si)=>DAYS.forEach((d,di)=>{const c=grid[si][di];if(c.n>=5)best.push({l:`${d} ${a}–${b}`,r:c.p/c.n,n:c.n})}));
+  best.sort((x,y)=>y.r-x.r||y.n-x.n);
+  const tot=ps.length;
+  let txt=`${tot} passaggi analizzati${fuori?`, ${fuori} fuori dalle 8–22 esclusi`:''}.`;
+  if(stim)txt+=` ${stim} vengono da visite registrate prima del report: per quelle è noto solo l'ultimo passaggio, quindi i tentativi a vuoto precedenti mancano.`;
+  $('#rNote').textContent=txt;
+  $('#rBest').innerHTML=best.length?`<p class="meta" style="margin:0 0 4px">Fasce migliori (almeno 5 passaggi):</p><ol style="margin:0;padding-left:20px">${best.slice(0,3).map(b=>`<li><b>${esc(b.l)}</b>: trovati ${Math.round(b.r*100)}% su ${b.n}</li>`).join('')}</ol>`
+    :`<p class="meta" style="margin:0">Servono almeno 5 passaggi nella stessa fascia per indicare le migliori. Continua a registrare e il report si riempie.</p>`;
+}
+$('#rBtn').addEventListener('click',()=>{
+  const ts=terrs(live());
+  $('#rTerr').innerHTML='<option value="*">Tutti i territori</option>'+ts.map(([k,z])=>`<option value="${esc(k)}">${esc(tLbl(k,z))}</option>`).join('');
+  if(tSel&&ts.some(([k])=>k===tSel))$('#rTerr').value=tSel;
+  rpRender();try{$('#rdlg').showModal()}catch(e){$('#rdlg').setAttribute('open','')}
+});
+$('#rTerr').addEventListener('change',rpRender);
+$('#rClose').addEventListener('click',()=>{try{$('#rdlg').close()}catch(e){$('#rdlg').removeAttribute('open')}});
+
+/* ---- PDF assenti ---- */
+const absList=()=>live().filter(r=>(r.stato==='abs'&&$('#pAbs').checked)||(r.stato==='rip'&&$('#pRip').checked));
+const pRows=()=>{const t=$('#pTerr').value,v=$('#pVia').value;return absList().filter(r=>(t==='*'||tKey(r)===t)&&(!v||r.via===v)).sort(sortR)};
+function pVie(){
+  const t=$('#pTerr').value;
+  const vie=[...new Set(absList().filter(r=>t==='*'||tKey(r)===t).map(r=>r.via))].sort((a,b)=>a.localeCompare(b,'it'));
+  $('#pVia').innerHTML='<option value="">Tutte le vie</option>'+vie.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
+}
+function pInfo(){const rs=pRows();const n=rs.length,na=rs.filter(r=>r.stato==='abs').length;$('#pInfo').textContent=`${n} nel PDF: ${na} assenti, ${n-na} da ripassare`;$('#pGo').disabled=!n}
+$('#pdfBtn').addEventListener('click',()=>{
+  const ts=terrs(absList());
+  $('#pTerr').innerHTML='<option value="*">Tutti i territori</option>'+ts.map(([k,z])=>`<option value="${esc(k)}">${esc(tLbl(k,z))}</option>`).join('');
+  const pre=tSel||norm($('#terr').value);
+  if(ts.some(([k])=>k===pre))$('#pTerr').value=pre;
+  pVie();$('#pMsg').textContent='';pInfo();
+  try{$('#pdlg').showModal()}catch(e){$('#pdlg').setAttribute('open','')}
+});
+$('#pTerr').addEventListener('change',()=>{pVie();pInfo()});
+$('#pVia').addEventListener('change',pInfo);
+['#pAbs','#pRip'].forEach(id=>$(id).addEventListener('change',()=>{const v=$('#pVia').value;pVie();if([...$('#pVia').options].some(o=>o.value===v))$('#pVia').value=v;pInfo()}));
+$('#pCancel').addEventListener('click',()=>{try{$('#pdlg').close()}catch(e){$('#pdlg').removeAttribute('open')}});
+/* ---- mini generatore PDF (nessuna libreria esterna, funziona offline) ---- */
+const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const HWB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+const WIN={'€':0x80,'…':0x85,'‘':0x91,'’':0x92,'“':0x93,'”':0x94,'•':0x95,'–':0x96,'—':0x97};
+function enc(s){let o='';for(const ch of String(s)){const c=ch.codePointAt(0);
+  if(WIN[ch])o+=String.fromCharCode(WIN[ch]);else if(c>=32&&c<=126||c>=160&&c<=255)o+=ch;else if(c===10||c===9)o+=' ';else o+='?'}
+  return o.replace(/[\\()]/g,m=>'\\'+m)}
+function cw(ch,b){const T=b?HWB:HW;const c=ch.codePointAt(0);if(c>=32&&c<=126)return T[c-32];const bc=ch.normalize('NFD').codePointAt(0);if(bc>=32&&bc<=126)return T[bc-32];return 556}
+const tw=(s,size,b)=>[...String(s)].reduce((a,ch)=>a+cw(ch,b),0)*size/1000;   // pt
+const twmm=(s,size,b)=>tw(s,size,b)*25.4/72;
+const hex=h=>{const n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255].map(v=>v.toFixed(3)).join(' ')};
+const PC={ink:'#111111',mut:'#5f5f5a',line:'#d6d6d0',abs:'#e0670b',absBg:'#fdf0e6',rip:'#a3227a',ripBg:'#f8e9f3',int:'#1f4fd1',intBg:'#e9effc'};
+class MiniPdf{
+  constructor(){this.pages=[];this.addPage()}
+  addPage(){this.cur=[];this.pages.push(this.cur)}
+  static p(mm){return mm*72/25.4}
+  text(s,x,y,{size=10,bold=false,color=PC.ink,align='left'}={}){
+    let X=MiniPdf.p(x);if(align==='right')X-=tw(s,size,bold);
+    this.cur.push(`BT /${bold?'F2':'F1'} ${size} Tf ${hex(color)} rg ${X.toFixed(2)} ${(841.89-MiniPdf.p(y)).toFixed(2)} Td (${enc(s)}) Tj ET`)}
+  line(x1,y1,x2,y2,w=.3,color=PC.ink){this.cur.push(`${hex(color)} RG ${(w*72/25.4).toFixed(2)} w ${MiniPdf.p(x1).toFixed(2)} ${(841.89-MiniPdf.p(y1)).toFixed(2)} m ${MiniPdf.p(x2).toFixed(2)} ${(841.89-MiniPdf.p(y2)).toFixed(2)} l S`)}
+  rect(x,y,w,h,fill,stroke){const a=`${MiniPdf.p(x).toFixed(2)} ${(841.89-MiniPdf.p(y+h)).toFixed(2)} ${MiniPdf.p(w).toFixed(2)} ${MiniPdf.p(h).toFixed(2)} re`;
+    if(fill&&stroke)this.cur.push(`${hex(fill)} rg ${hex(stroke)} RG 0.6 w ${a} B`);else if(fill)this.cur.push(`${hex(fill)} rg ${a} f`);else this.cur.push(`${hex(stroke||PC.ink)} RG 0.6 w ${a} S`)}
+  wrap(s,size,maxMm){const max=MiniPdf.p(maxMm);const out=[];for(const para of String(s).split(/\n/)){let line='';for(const w of para.split(/\s+/)){const t=line?line+' '+w:w;if(tw(t,size)<=max||!line)line=t;else{out.push(line);line=w}}out.push(line)}return out}
+  output(){
+    const objs=[];const n=this.pages.length;
+    objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
+    objs[2]=`<< /Type /Pages /Kids [${this.pages.map((_,i)=>`${5+i*2} 0 R`).join(' ')}] /Count ${n} >>`;
+    objs[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+    objs[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    this.pages.forEach((ops,i)=>{const pi=5+i*2,ci=pi+1;const body=ops.join('\n');
+      objs[pi]=`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${ci} 0 R >>`;
+      objs[ci]=`<< /Length ${body.length} >>\nstream\n${body}\nendstream`});
+    let s='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';const off=[];
+    for(let i=1;i<objs.length;i++){off[i]=s.length;s+=`${i} 0 obj\n${objs[i]}\nendobj\n`}
+    const xref=s.length;
+    s+=`xref\n0 ${objs.length}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('');
+    s+=`trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;return b}
+}
+const pill=(d,label,x,y,col)=>{const w=twmm(label,8,true)+3.2;d.rect(x,y-3.3,w,4.6,col);d.text(label,x+1.6,y,{size:8,bold:true,color:'#ffffff'});return w};
+function legend(d,rows,y,L,R,asPanel){
+  const hasCamp=rows.some(r=>r.camp),hasRip=rows.some(r=>r.stato==='rip');
+  const textW=hasCamp?R-L-46:R-L-10;
+  const lines=[];
+  if(hasCamp){lines.push('Campanello: C1-1 = colonna 1 (la prima a sinistra), riga 1 (il primo campanello in alto).');
+    lines.push('Esempio: C2-3 = seconda colonna da sinistra, terzo campanello dall\'alto.');
+    if(asPanel)lines.push('I campanelli sono disegnati come sulla pulsantiera: colorati quelli da visitare, bianchi gli altri.')}
+  lines.push('Passaggi = quante volte si è già suonato. Ultimo passaggio = data e ora dell\'ultima volta.');
+  const wr=lines.flatMap(l=>d.wrap(l,9,textW));
+  const esitoY=11+wr.length*4.3+2;
+  const h=Math.max(esitoY+(hasRip?11:6),hasCamp?33:0);
+  d.rect(L,y,R-L,h,'#f6f6f3');d.rect(L,y,1.6,h,PC.int);
+  d.text('Come leggere questo elenco',L+5,y+6,{size:10,bold:true});
+  wr.forEach((l,i)=>d.text(l,L+5,y+11+i*4.3,{size:9,color:PC.mut}));
+  let ex=L+5,ey=y+esitoY;
+  ex+=pill(d,'Assente',ex,ey,PC.abs)+2;d.text('nessuno in casa',ex,ey,{size:9,color:PC.mut});
+  if(hasRip){ey+=5.5;ex=L+5;ex+=pill(d,'Ripassare',ex,ey,PC.rip)+2;d.text('ha accettato una pubblicazione, rivisitare (vedi note)',ex,ey,{size:9,color:PC.mut})}
+  if(hasCamp){const x0=R-37,y0=y+10,cwd=14,ch=5.6;
+    d.text('Pulsantiera',x0,y0-2.2,{size:8,color:PC.mut});
+    d.rect(x0-2.5,y0-0.8,2*cwd+3+5,3*(ch+1.6)+0.6,'#ffffff',PC.line);
+    for(let c=0;c<2;c++)for(let r=0;r<3;r++){const x=x0+c*(cwd+3),yy=y0+r*(ch+1.6);const first=c===0&&r===0;
+      d.rect(x,yy,cwd,ch,first?PC.int:'#ffffff',first?null:PC.line);
+      d.text(`C${c+1}-${r+1}`,x+cwd/2-twmm(`C${c+1}-${r+1}`,8,first)/2,yy+3.9,{size:8,bold:first,color:first?'#ffffff':PC.ink})}}
+  return y+h+8;
+}
+function buildPdf(rows,withNote,scope,asPanel){
+  const d=new MiniPdf();const L=15,R=195,B=280;let y=16;
+  const today=new Date().toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'});
+  const title=rows.every(r=>r.stato==='abs')?'Assenti da ripassare':rows.every(r=>r.stato==='rip')?'Da ripassare':'Assenti e da ripassare';
+  d.rect(0,0,210,5,PC.abs);d.rect(105,0,105,5,PC.int);
+  y=20;d.text('Note di casa in casa',L,y-6+2,{size:8,bold:true,color:PC.int});
+  d.text(title,L,y+5,{size:18,bold:true});y+=12;
+  d.text(`${scope} · ${rows.length} ${rows.length===1?'indirizzo da visitare':'indirizzi da visitare'} · creato il ${today}`,L,y,{size:10,color:PC.mut});y+=7;
+  y=legend(d,rows,y,L,R,asPanel);
+  const X=withNote?{civ:L+4,camp:L+17,es:L+36,pas:L+59,ult:L+74,note:L+102}:{civ:L+4,camp:L+26,es:L+56,pas:L+86,ult:L+106};
+  const head=()=>{const o={size:8,bold:true,color:PC.mut};d.text('Civico',X.civ,y,o);d.text('Campanello',X.camp,y,o);d.text('Esito',X.es,y,o);d.text('Passaggi',X.pas,y,o);d.text('Ultimo passaggio',X.ult,y,o);if(withNote)d.text('Note',X.note,y,o);y+=5};
+  const groups=new Map();rows.forEach(r=>{const k=tKey(r)+'|'+r.via;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)});
+  const street=(via,r0,cont,noHead)=>{d.text(via+(cont?' (segue)':''),L,y,{size:12,bold:true});
+    if(!cont&&(r0.terr||r0.zona))d.text(tLbl(r0.terr,r0.zona),R,y,{size:9,color:PC.mut,align:'right'});
+    y+=2;d.rect(L,y,R-L,.7,PC.ink);y+=noHead?7:5;if(!noHead)head()};
+  const CODE=/^(?:(.+?)-)?C(\d+)-(\d+)$/i;
+  const drawPanels=(rs,via)=>{
+    const by=new Map();
+    rs.forEach(r=>{const m=String(r.camp||'').toUpperCase().match(CODE);const k=r.civico+'|'+(m&&m[1]||'');if(!by.has(k))by.set(k,[]);by.get(k).push({r,c:+m[2],rw:+m[3]})});
+    for(const items of by.values()){
+      const r0=items[0].r,pre=String(r0.camp).toUpperCase().match(CODE)[1]||'';
+      let nc=Math.max(...items.map(i=>i.c)),nr=Math.max(...items.map(i=>i.rw));
+      items.forEach(i=>{if(i.r.pan){nc=Math.max(nc,i.r.pan.c);nr=Math.max(nr,i.r.pan.r)}});
+      nc=Math.min(nc,8);
+      const gap=2,cwd=Math.min(30,(R-L-12-(nc-1)*gap)/nc),ch=10.5,pw=nc*cwd+(nc-1)*gap+8;
+      const notes=withNote?items.filter(i=>i.r.nota).map(i=>`${i.r.camp}: ${i.r.nota}`).flatMap(t=>d.wrap(t,9,R-L-4)):[];
+      const na=items.filter(i=>i.r.stato==='abs').length,nrp=items.length-na;
+      const title=()=>{d.text(`Civico ${r0.civico||'–'}${pre?' · scala '+pre:''}`,L,y,{size:11,bold:true});
+        d.text([na?`${na} ${na===1?'assente':'assenti'}`:'',nrp?`${nrp} da ripassare`:''].filter(Boolean).join(' · '),R,y,{size:9,color:PC.mut,align:'right'});y+=3};
+      if(y+14+Math.min(nr,4)*(ch+gap)>B){d.addPage();y=20;street(via,r0,true,true)}
+      title();
+      let row=1;
+      while(row<=nr){
+        const fit=Math.max(1,Math.floor((B-y-6)/(ch+gap)));const last=Math.min(nr,row+fit-1);
+        const ph=(last-row+1)*(ch+gap)-gap+8;
+        d.rect(L,y,pw,ph,'#ecece7',PC.line);
+        for(let rr=row;rr<=last;rr++)for(let cc=1;cc<=nc;cc++){
+          const x=L+4+(cc-1)*(cwd+gap),yy=y+4+(rr-row)*(ch+gap);
+          const it=items.find(i=>i.c===cc&&i.rw===rr);const code=`C${cc}-${rr}`;
+          if(it){const rip=it.r.stato==='rip',col=rip?PC.rip:PC.abs;
+            d.rect(x,yy,cwd,ch,col);
+            d.text(code,x+2,yy+4.4,{size:9,bold:true,color:'#ffffff'});
+            const sub=`${rip?'Ripassare':'Assente'} · ${it.r.tentativi||1}x`;
+            if(twmm(sub,7)<cwd-3)d.text(sub,x+2,yy+8.5,{size:7,color:'#ffffff'});
+            if(withNote&&it.r.nota&&cwd>14)d.text('nota',x+cwd-1.5,yy+4.4,{size:6.5,bold:true,color:'#ffffff',align:'right'});
+          }else{d.rect(x,yy,cwd,ch,'#ffffff',PC.line);d.text(code,x+2,yy+4.4,{size:8,color:'#b5b5ae'})}
+        }
+        y+=ph+2;row=last+1;
+        if(row<=nr){d.addPage();y=20;street(via,r0,true,true);title()}
+      }
+      if(notes.length){if(y+notes.length*4.2>B){d.addPage();y=20}
+        notes.forEach(t=>{d.text(t,L+2,y+3,{size:9,color:PC.ink});y+=4.2});y+=1}
+      y+=5;
+    }
+  };
+  for(const rs0 of groups.values()){
+    const via=rs0[0].via||'Senza via';
+    const panelRs=asPanel?rs0.filter(r=>CODE.test(String(r.camp||''))):[];
+    const rs=rs0.filter(r=>!panelRs.includes(r));
+    if(y>B-24){d.addPage();y=20}
+    street(via,rs0[0],false,panelRs.length>0||!rs.length);
+    if(panelRs.length){drawPanels(panelRs,via);if(rs.length)head()}
+    for(const r of rs){
+      const nl=withNote&&r.nota?d.wrap(r.nota,9.5,R-X.note-2):[];
+      const h=Math.max(1,nl.length)*4.4+3.4;
+      if(y+h>B){d.addPage();y=20;street(via,rs[0],true)}
+      const rip=r.stato==='rip',col=rip?PC.rip:PC.abs;
+      d.rect(L,y-4.2,R-L,h-0.8,rip?PC.ripBg:PC.absBg);d.rect(L,y-4.2,1.4,h-0.8,col);
+      d.text(r.civico||'–',X.civ,y,{size:11,bold:true});
+      d.text(r.camp||'–',X.camp,y,{size:10,bold:!!r.camp,color:r.camp?PC.int:PC.mut});
+      pill(d,rip?'Ripassare':'Assente',X.es,y,col);
+      d.text(String(r.tentativi||1),X.pas+4,y,{size:10});
+      d.text(new Date(r.ultima||r.createdAt).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),X.ult,y,{size:10});
+      nl.forEach((t,i)=>d.text(t,X.note,y+i*4.4,{size:9.5}));
+      y+=h;
+    }
+    y+=5;
+  }
+  const n=d.pages.length;
+  d.pages.forEach((p,i)=>{d.cur=p;d.text('Note di casa in casa',L,290,{size:8,color:PC.mut});d.text(`Pagina ${i+1} di ${n}`,R,290,{size:8,color:PC.mut,align:'right'})});
+  return d.output();
+}
+
+/* ---- condividi un file (menu di iOS) o, in mancanza, scaricalo ---- */
+async function shareFile(bytes,name,type){
+  const file=new File([bytes],name,{type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:name});return 'shared'}
+    catch(e){if(e&&e.name==='AbortError')return 'cancel'}
+  }
+  const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);return 'downloaded';
+}
+const slug=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+$('#pGo').addEventListener('click',async()=>{
+  const msg=t=>$('#pMsg').textContent=t;
+  const t=$('#pTerr').value,v=$('#pVia').value;const rows=pRows();if(!rows.length)return;
+  const zt=t==='*'?'':(terrs(rows)[0]||['',''])[1];
+  const scope=[t==='*'?'Tutti i territori':tLbl(t,zt),v||'tutte le vie'].join(' · ');
+  let bytes;try{bytes=buildPdf(rows,$('#pNote').checked,scope,$('#pPan').checked)}catch(e){msg('Errore nella creazione del PDF.');return}
+  const name=`da-ripassare-${slug((t==='*'?'':'t'+t+'-')+(v||'tutte-le-vie'))}-${new Date().toISOString().slice(0,10)}.pdf`;
+  const res=await shareFile(bytes,name,'application/pdf');
+  msg(res==='cancel'?'Condivisione annullata.':res==='shared'?'PDF condiviso.':'PDF scaricato.');
+});
+
+/* ---- backup e ripristino ---- */
+const BK='giro.lastBackup';
+function bkInfo(){let t=0;try{t=+localStorage.getItem(BK)||0}catch(e){}
+  const n=live().length;const days=t?Math.floor((Date.now()-t)/864e5):null;
+  $('#bkInfo').textContent=`${n} visite su questo telefono. Ultimo backup: ${t?fmt(t)+(days?` (${days} giorni fa)`:''):'mai'}.`;
+  const warn=n>0&&(!t||days>=7);$('#bkBtn').classList.toggle('warn',warn);}
+$('#bkBtn').addEventListener('click',()=>{bkInfo();$('#bkMsg').textContent='';try{$('#bdlg').showModal()}catch(e){$('#bdlg').setAttribute('open','')}});
+$('#bkClose').addEventListener('click',()=>{try{$('#bdlg').close()}catch(e){$('#bdlg').removeAttribute('open')}});
+$('#bkSave').addEventListener('click',async()=>{
+  const data=JSON.stringify({app:'note-di-casa-in-casa',v:1,esportato:new Date().toISOString(),visite:Object.values(items)});
+  const res=await shareFile(new TextEncoder().encode(data),`backup-note-casa-${new Date().toISOString().slice(0,10)}.json`,'application/json');
+  if(res!=='cancel'){try{localStorage.setItem(BK,String(Date.now()))}catch(e){}bkInfo()}
+  $('#bkMsg').textContent=res==='cancel'?'Backup annullato.':'Backup creato: conservalo in File, iCloud o mandalo a te stesso.';
+});
+$('#bkFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;e.target.value='';
+  try{
+    const j=JSON.parse(await f.text());const list=Array.isArray(j)?j:j.visite;
+    if(!Array.isArray(list))throw 0;
+    let nuovi=0,agg=0;
+    for(const r of list){if(!r||typeof r.id!=='string'||typeof r.via!=='string')continue;
+      const l=items[r.id];if(!l){items[r.id]=r;nuovi++}else if((r.updatedAt||0)>(l.updatedAt||0)){items[r.id]=r;agg++}}
+    save();render();bkInfo();$('#bkMsg').textContent=`Ripristino fatto: ${nuovi} nuove, ${agg} aggiornate. Le visite già presenti più recenti sono state mantenute.`;
+  }catch(err){$('#bkMsg').textContent='Questo file non è un backup valido.'}
+});
+
+load();render();bkInfo();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
