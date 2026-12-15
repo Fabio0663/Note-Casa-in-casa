@@ -45,6 +45,9 @@ textarea{min-height:48px;resize:vertical}
 .big:active{transform:scale(.98)}
 .hint{font-size:13px;color:var(--mut);margin:0}
 .search{margin:8px 0 4px}
+.alert{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--absBg);border-left:6px solid var(--abs);font-size:15px}
+.alert span{color:var(--mut);font-size:13px}.alert.late{background:light-dark(#fde8e8,#3d1818);border-left-color:#c62828}
+.due{display:grid;gap:4px}.duein{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .terrh{margin:26px 0 0;padding:10px 12px;border-radius:10px;background:var(--ink);color:var(--bg);display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:18px}
 .terrh span{font-size:13px;font-weight:400;opacity:.8}
 .tt{width:100%;border-collapse:collapse;font-size:14px}
@@ -84,7 +87,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .camp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
 .panel{display:none;margin-top:8px;padding:12px;border:2px solid var(--ink);border-radius:14px;background:var(--card)}
 .panel.on{display:block}
-.pgrid{display:grid;gap:6px}
+.pgrid{display:grid;gap:6px;align-items:start}.pcol{display:grid;gap:6px;justify-items:center}.pcolh{display:flex;align-items:center;gap:2px;font-size:12px;color:var(--mut)}.pcolh .sm{min-width:30px;min-height:32px;padding:0;font-size:16px}.pcolh b{min-width:16px;text-align:center;color:var(--ink)}
 .pgrid button{min-height:44px;border-radius:50%;aspect-ratio:1;max-width:52px;justify-self:center;width:100%;border:2px solid var(--mut);background:var(--bg);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
 .pgrid button[aria-pressed=true]{background:var(--int);border-color:var(--int);color:#fff;font-weight:700}
 .pctl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;color:var(--mut);flex-wrap:wrap}
@@ -119,12 +122,18 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 </div></header>
 
 <main class="wrap">
+  <div id="alerts"></div>
   <form class="add" id="add" autocomplete="off">
     <div class="row r2">
       <div><label for="terr">Territorio n°</label><input id="terr" inputmode="numeric" placeholder="12" enterkeyhint="next"></div>
       <div><label for="zona">Zona</label><input id="zona" list="zone" placeholder="Centro" autocapitalize="words" enterkeyhint="next"></div>
     </div>
     <datalist id="zone"></datalist>
+    <div class="due" id="dueRow" style="display:none">
+      <label for="due" style="margin:0">Data di riconsegna del territorio <b id="dueT"></b></label>
+      <div class="duein"><input type="date" id="due"><button type="button" class="sm" id="icsBtn" style="min-height:48px">Aggiungi al calendario</button></div>
+      <p class="hint" id="dueInfo"></p>
+    </div>
     <div class="row">
       <div><label for="via">Via</label><input id="via" list="vie" placeholder="Via Roma" enterkeyhint="next" autocapitalize="words"></div>
       <div><label for="civ">Civico</label><input id="civ" inputmode="text" placeholder="12/B" enterkeyhint="done"></div>
@@ -132,16 +141,17 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <datalist id="vie"></datalist>
     <div>
       <div class="camp">
-        <div><label for="camp">Campanello (colonna-riga, es. C1-1)</label><input id="camp" placeholder="C1-1" autocapitalize="characters"></div>
+        <div><label for="camp">Campanello (colonna-campanello, es. C1-1)</label><input id="camp" placeholder="C1-1" autocapitalize="characters"></div>
         <button type="button" class="sm" id="pBtn" aria-expanded="false" style="min-height:48px">Pulsantiera</button>
       </div>
       <div class="panel" id="panel">
         <div class="pctl">
           <span>Colonne <button type="button" class="sm" data-p="c-">−</button><b id="pC">2</b><button type="button" class="sm" data-p="c+">+</button></span>
-          <span>Righe <button type="button" class="sm" data-p="r-">−</button><b id="pR">6</b><button type="button" class="sm" data-p="r+">+</button></span>
+          <span>Campanelli <button type="button" class="sm" data-p="r-">−</button><b id="pR">6</b><button type="button" class="sm" data-p="r+">+</button></span>
         </div>
         <div class="pgrid" id="pgrid"></div>
-        <p class="hint" style="margin-top:8px">Tocca il pulsante come lo vedi: colonna 1 a sinistra, riga 1 in alto.</p>
+        <p class="hint" style="margin-top:8px">Tocca il pulsante come lo vedi: colonna 1 a sinistra, campanello 1 in alto. Se una colonna ha meno campanelli, usa − e + sopra quella colonna.</p>
+        <p class="hint" id="pSaved" style="margin-top:4px;color:var(--int)"></p>
       </div>
     </div>
     <div><label for="nota">Nota (facoltativa)</label><textarea id="nota" rows="1" placeholder="Es. ripassare sabato mattina, citofono rotto…"></textarea></div>
@@ -182,17 +192,18 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 </form></dialog>
 
 <dialog id="pdlg"><form class="dlg" method="dialog">
-  <h2>PDF da ripassare</h2>
+  <h2>Esporta da ripassare</h2>
   <p class="meta" id="pInfo"></p>
   <div><label for="pTerr">Territorio</label><select id="pTerr" class="tsel"></select></div>
   <div><label for="pVia">Via</label><select id="pVia" style="width:100%;font:inherit;font-size:17px;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px"></select></div>
   <label style="display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);min-height:44px"><input type="checkbox" id="pAbs" checked style="width:22px;min-height:22px;height:22px"> Assenti</label>
   <label style="display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);min-height:44px"><input type="checkbox" id="pRip" checked style="width:22px;min-height:22px;height:22px"> Da ripassare (hanno accettato una pubblicazione)</label>
   <label style="display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);min-height:44px"><input type="checkbox" id="pNote" style="width:22px;min-height:22px;height:22px"> Includi le note</label>
+  <div><label for="pFmt">Formato PDF</label><select id="pFmt" class="tsel"><option value="a6">A6 – 4 per foglio A4, da tagliare</option><option value="book">Libretto A6 – foglio A4 fronte/retro piegato in quattro</option><option value="a4">A4 – una pagina per foglio</option></select><p class="hint" id="pFmtHint" style="margin-top:6px"></p></div>
   <label style="display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);min-height:44px"><input type="checkbox" id="pPan" checked style="width:22px;min-height:22px;height:22px"> Disegna i campanelli come pulsantiera</label>
   <p class="hint">Le note possono contenere dettagli personali: includile solo se chi riceve il PDF ne ha bisogno.</p>
   <p class="meta" id="pMsg" role="status"></p>
-  <div class="drow"><span></span><span style="display:flex;gap:8px"><button type="button" class="sm" id="pCancel">Chiudi</button><button type="button" class="sm pri" id="pGo">Crea e condividi</button></span></div>
+  <div class="drow"><span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;width:100%"><button type="button" class="sm" id="pCancel">Chiudi</button><button type="button" class="sm" id="pTxt">Testo per Note</button><button type="button" class="sm pri" id="pGo">Crea e condividi</button></span></div>
 </form></dialog>
 
 <dialog id="bdlg"><div class="dlg">
@@ -222,7 +233,37 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <p class="meta" style="margin:0">Situazione attuale di ogni campanello (ultimo esito). Tocca un territorio per vedere solo quello.</p>
   <div style="overflow-x:auto"><table class="tt"><thead><tr><th>Territorio</th><th>Civici</th><th class="c-abs">Ass.</th><th class="c-rip">Rip.</th><th class="c-int">Int.</th><th class="c-no">No</th><th>Trovati</th></tr></thead><tbody id="tBody"></tbody></table></div>
   <p class="hint">"Trovati" è la percentuale di passaggi con qualcuno in casa, su tutti i passaggi registrati in quel territorio. "Ultimo" è l'ultima volta che ci sei passato.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px"><button type="button" class="sm" id="tRen" style="min-height:48px">Correggi numero…</button><button type="button" class="sm" id="tVia" style="min-height:48px">Correggi via…</button><button type="button" class="sm del" id="tRet" style="min-height:48px">Riconsegna…</button></div>
   <div class="drow"><button type="button" class="sm" id="tAll">Mostra tutti</button><button type="button" class="sm" id="tClose">Chiudi</button></div>
+</div></dialog>
+
+<dialog id="vdlg"><div class="dlg">
+  <h2>Correggi nome della via</h2>
+  <div id="vDup" class="alert" style="display:none;margin:0"></div>
+  <div><label for="vFrom">Via da correggere</label><select id="vFrom" class="tsel"></select></div>
+  <div><label for="vTo">Nome giusto</label><input id="vTo" list="vie" autocapitalize="words" placeholder="es. Via Pertini"></div>
+  <div id="vSum" class="meta" style="font-size:15px;color:var(--ink)"></div>
+  <p class="hint">Cambia il nome in tutte le visite di quella via, nello stesso territorio. Se la via giusta esiste già, le visite vengono unite e i portoni con lo stesso civico tornano un'unica pulsantiera. Subito dopo puoi ancora annullare.</p>
+  <div class="drow"><button type="button" class="sm" id="vCancel">Annulla</button><button type="button" class="sm pri" id="vGo">Correggi</button></div>
+</div></dialog>
+
+<dialog id="ndlg"><div class="dlg">
+  <h2>Correggi numero territorio</h2>
+  <div><label for="nFrom">Numero sbagliato</label><select id="nFrom" class="tsel"></select></div>
+  <div class="row r2"><div><label for="nTo">Numero giusto</label><input id="nTo" inputmode="numeric" placeholder="es. 136"></div><div><label for="nZona">Zona (facoltativa)</label><input id="nZona" list="zone" autocapitalize="words" placeholder="invariata"></div></div>
+  <div id="nSum" class="meta" style="font-size:15px;color:var(--ink)"></div>
+  <p class="hint">Sposta tutte le visite e la data di riconsegna. Se il numero giusto esiste già, i due territori vengono uniti. Subito dopo puoi ancora annullare.</p>
+  <div class="drow"><button type="button" class="sm" id="nCancel">Annulla</button><button type="button" class="sm pri" id="nGo">Correggi</button></div>
+</div></dialog>
+
+<dialog id="cdlg"><div class="dlg">
+  <h2>Riconsegna territorio</h2>
+  <div><label for="cTerr">Territorio</label><select id="cTerr" class="tsel"></select></div>
+  <label style="display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);min-height:44px"><input type="checkbox" id="cKeepRip" checked style="width:22px;min-height:22px;height:22px"> Mantieni anche i "Da ripassare"</label>
+  <div id="cSum" class="meta" style="font-size:15px;color:var(--ink)"></div>
+  <p class="hint">Gli interessati restano sempre, con il loro numero di territorio. I passaggi eliminati non contano più nel report. Subito dopo puoi ancora annullare.</p>
+  <button type="button" class="sm" id="cBk" style="min-height:44px">Fai prima un backup</button>
+  <div class="drow"><button type="button" class="sm" id="cCancel">Annulla</button><button type="button" class="sm pri" id="cGo" style="background:#c62828;border-color:#c62828;color:#fff">Riconsegna ed elimina</button></div>
 </div></dialog>
 
 <div class="toast" id="toast" role="status"><span id="toastT"></span><button id="toastB" type="button">Annulla</button></div>
@@ -244,6 +285,7 @@ const cnum=c=>{const m=String(c).match(/\d+/);return m?parseInt(m[0],10):1e9};
 const norm=v=>v.trim().replace(/\s+/g,' ');
 const cnt=rs=>{const nc=new Set(rs.map(r=>String(r.civico).toLowerCase())).size;const nb=rs.filter(r=>r.camp).length;
   return `${nc} ${nc===1?'civico':'civici'}`+(nb?` · ${nb} ${nb===1?'campanello':'campanelli'}`:'')};
+const viaKey=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^\s*(via|v\.)\s+/,'').replace(/[^a-z0-9]+/g,' ').trim();
 const ST={abs:['Assente','assente'],rip:['Ripassare','da ripassare'],int:['Interessato','interessato'],no:['Non interessato','non interessato']};
 
 function put(r){r.updatedAt=Date.now();delete r.dirty;items[r.id]=r;save();render();try{bkInfo()}catch(e){}}
@@ -254,6 +296,7 @@ const tLbl=(t,z)=>t?`Territorio ${t}${z?' · '+z:''}`:(z?z:'Senza territorio');
 const sortR=(a,b)=>cnum(tKey(a))-cnum(tKey(b))||tKey(a).localeCompare(tKey(b))||a.via.localeCompare(b.via,'it')||cnum(a.civico)-cnum(b.civico)||String(a.civico).localeCompare(String(b.civico))||String(a.camp||'').localeCompare(String(b.camp||''),'it',{numeric:true});
 function terrs(list){const m=new Map();list.forEach(r=>{const k=tKey(r);if(!m.has(k)||(!m.get(k)&&r.zona))m.set(k,r.zona||'')});return [...m.entries()].sort((a,b)=>cnum(a[0])-cnum(b[0])||a[0].localeCompare(b[0]))}
 function render(){
+  try{renderAlerts()}catch(e){}
   const every=live();
   const ts=terrs(every);
   if(tSel&&!ts.some(([k])=>k===tSel))tSel='';
@@ -285,9 +328,10 @@ function render(){
 }
 
 function add(stato){
-  const via=norm($('#via').value), civ=norm($('#civ').value), camp=norm($('#camp').value).toUpperCase(), nota=$('#nota').value.trim();
+  let via=norm($('#via').value);const civ=norm($('#civ').value), camp=norm($('#camp').value).toUpperCase(), nota=$('#nota').value.trim();
   const terr=norm($('#terr').value), zona=norm($('#zona').value);
   if(!via&&!civ){$('#via').focus();return}
+  let typed='';{const same=via&&live().find(r=>tKey(r)===terr&&r.via!==via&&viaKey(r.via)===viaKey(via));if(same){typed=via;via=same.via;$('#via').value=via}}
   const lc=s=>String(s||'').toLowerCase();
   const dup=live().find(r=>lc(r.terr)===lc(terr)&&lc(r.via)===lc(via)&&lc(r.civico)===lc(civ)&&lc(r.camp)===lc(camp));
   const lbl=`${via} ${civ}${camp?' '+camp:''}`;
@@ -299,8 +343,8 @@ function add(stato){
     put(dup);toast(`${lbl}: aggiornato (${dup.tentativi}° passaggio)`,()=>put(prev));
   }else{
     const r={id:uid(),terr,zona,via,civico:civ,camp,stato,nota,tentativi:1,createdAt:now,ultima:now,storia:[{t:now,s:stato}]};
-    if(camp&&$('#panel').classList.contains('on'))r.pan={c:pc,r:pr};
-    put(r);toast(`${lbl}: ${ST[stato][1]}`,()=>{r.deleted=true;put(r)});
+    if(camp&&$('#panel').classList.contains('on'))r.pan={c:pc,r:pr,cols:pcols.slice()};
+    put(r);toast(`${lbl}: ${ST[stato][1]}${typed?` (hai scritto "${typed}": usata la via già presente)`:''}`,()=>{r.deleted=true;put(r)});
   }
   $('#nota').value='';
   if(camp){$('#camp').value='';drawPanel()}else{$('#civ').value='';$('#civ').focus()}
@@ -311,13 +355,36 @@ try{const c=JSON.parse(localStorage.getItem('giro.ctx')||'null');if(c){$('#terr'
 const saveCtx=()=>{try{localStorage.setItem('giro.ctx',JSON.stringify({t:norm($('#terr').value),z:norm($('#zona').value)}))}catch(e){}};
 $('#terr').addEventListener('change',()=>{saveCtx();const t=norm($('#terr').value);const k=terrs(live()).find(([x])=>x===t);if(k&&k[1]&&!norm($('#zona').value)){$('#zona').value=k[1];saveCtx()}});
 $('#zona').addEventListener('change',saveCtx);
+/* ---- data di riconsegna del territorio ---- */
+const META='giro.terrMeta';let meta={};
+try{meta=JSON.parse(localStorage.getItem(META)||'{}')||{}}catch(e){meta={}}
+const saveMeta=()=>{try{localStorage.setItem(META,JSON.stringify(meta))}catch(e){}};
+const parseD=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]):null};
+const daysTo=s=>{const d=parseD(s);if(!d)return null;const t=new Date();t.setHours(0,0,0,0);return Math.round((d-t)/864e5)};
+const fmtD=s=>{const d=parseD(s);return d?d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'}):''};
+const WARN_DAYS=7;
+const dueTxt=n=>n<0?`scaduta da ${-n} ${n===-1?'giorno':'giorni'}`:n===0?'oggi':n===1?'domani':`tra ${n} giorni`;
+function renderAlerts(){
+  const list=Object.entries(meta).filter(([,m])=>m&&m.rientro).map(([t,m])=>({t,d:m.rientro,n:daysTo(m.rientro)})).filter(x=>x.n!==null&&x.n<=WARN_DAYS).sort((a,b)=>a.n-b.n);
+  $('#alerts').innerHTML=list.map(x=>`<div class="alert${x.n<0?' late':''}" role="status"><b>Territorio ${esc(x.t)}</b> · riconsegna ${esc(dueTxt(x.n))} <span>(${esc(fmtD(x.d))})</span></div>`).join('');
+}
+function dueRefresh(){
+  const t=norm($('#terr').value);$('#dueRow').style.display=t?'':'none';$('#dueT').textContent=t;
+  const v=(meta[t]&&meta[t].rientro)||'';if($('#due').value!==v)$('#due').value=v;
+  const n=daysTo(v);$('#dueInfo').textContent=v?`Riconsegna ${dueTxt(n)}. Avviso in app da ${WARN_DAYS} giorni prima.`:'Nessuna data impostata.';
+  if($('#icsBtn'))$('#icsBtn').disabled=!v;
+}
+$('#terr').addEventListener('input',dueRefresh);
+$('#due').addEventListener('change',()=>{const t=norm($('#terr').value);if(!t)return;
+  const v=$('#due').value;meta[t]={...(meta[t]||{}),rientro:v,upd:Date.now()};saveMeta();dueRefresh();renderAlerts();try{pushMeta()}catch(e){}});
+
 $('#tFil').addEventListener('change',e=>{tSel=e.target.value;render()});
 function tRender(){
   const all=live();
   $('#tBody').innerHTML=terrs(all).map(([k,z])=>{const rs=all.filter(r=>tKey(r)===k);const c=s=>rs.filter(r=>r.stato===s).length;
     const ps=passes(rs);const found=ps.filter(p=>p.s!=='abs').length;const last=Math.max(...rs.map(r=>r.ultima||r.createdAt||0));
     const nc=new Set(rs.map(r=>(r.via+'|'+r.civico).toLowerCase())).size;
-    return `<tr data-t="${esc(k)}"${k===tSel?' class="sel"':''}><td><b>${esc(k||'–')}</b><small>${esc(z||'')}${z?' · ':''}ultimo ${esc(new Date(last).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))}</small></td><td>${nc}</td><td class="c-abs">${c('abs')}</td><td class="c-rip">${c('rip')}</td><td class="c-int">${c('int')}</td><td class="c-no">${c('no')}</td><td>${ps.length?Math.round(found/ps.length*100)+'%':'–'}<small>${ps.length} pass.</small></td></tr>`}).join('')
+    return `<tr data-t="${esc(k)}"${k===tSel?' class="sel"':''}><td><b>${esc(k||'–')}</b><small>${esc(z||'')}${z?' · ':''}ultimo ${esc(new Date(last).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))}</small>${meta[k]&&meta[k].rientro?`<small class="${daysTo(meta[k].rientro)<=WARN_DAYS?'c-abs':''}">riconsegna ${esc(fmtD(meta[k].rientro))} (${esc(dueTxt(daysTo(meta[k].rientro)))})</small>`:''}</td><td>${nc}</td><td class="c-abs">${c('abs')}</td><td class="c-rip">${c('rip')}</td><td class="c-int">${c('int')}</td><td class="c-no">${c('no')}</td><td>${ps.length?Math.round(found/ps.length*100)+'%':'–'}<small>${ps.length} pass.</small></td></tr>`}).join('')
     ||'<tr><td colspan="7" class="meta">Nessuna visita ancora.</td></tr>';
 }
 const tClose=()=>{try{$('#tdlg').close()}catch(e){$('#tdlg').removeAttribute('open')}};
@@ -326,21 +393,136 @@ $('#tBody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-t]')
 $('#tAll').addEventListener('click',()=>{tSel='';render();tClose()});
 $('#tClose').addEventListener('click',tClose);
 
+
+/* ---- correggi il nome di una via (e unisci i doppioni) ---- */
+const vClose=()=>{try{$('#vdlg').close()}catch(e){$('#vdlg').removeAttribute('open')}};
+const vList=()=>{const m=new Map();live().forEach(r=>{const k=tKey(r)+'|'+r.via;if(!m.has(k))m.set(k,{t:tKey(r),via:r.via,n:0});m.get(k).n++});
+  return [...m.values()].sort((a,b)=>cnum(a.t)-cnum(b.t)||a.via.localeCompare(b.via,'it'))};
+function vDups(){const g=new Map();vList().forEach(v=>{const k=v.t+'|'+viaKey(v.via);if(!g.has(k))g.set(k,[]);g.get(k).push(v)});return [...g.values()].filter(x=>x.length>1)}
+function vSum(){const [t,via]=JSON.parse($('#vFrom').value||'["",""]');const to=norm($('#vTo').value);
+  const n=live().filter(r=>tKey(r)===t&&r.via===via).length;const exists=to&&to!==via&&live().some(r=>tKey(r)===t&&r.via===to);
+  $('#vSum').innerHTML=!to?'Scrivi il nome giusto.':to===via?'È lo stesso nome.':`${n} ${n===1?'visita passa':'visite passano'} da <b>${esc(via)}</b> a <b>${esc(to)}</b>${exists?'. La via esiste già: verranno unite.':'.'}`;
+  $('#vGo').disabled=!to||to===via||!n}
+$('#tVia').addEventListener('click',()=>{
+  const vs=vList();if(!vs.length)return;
+  $('#vFrom').innerHTML=vs.map(v=>`<option value="${esc(JSON.stringify([v.t,v.via]))}">${esc(v.via)}${v.t?' · T'+esc(v.t):''} (${v.n})</option>`).join('');
+  const d=vDups();
+  if(d.length){const g=d[0];const best=g.slice().sort((a,b)=>b.via.length-a.via.length||b.n-a.n)[0];const other=g.find(v=>v!==best);
+    $('#vDup').style.display='';$('#vDup').innerHTML=`<b>Possibili doppioni:</b> `+d.map(x=>x.map(v=>'"'+esc(v.via)+'"').join(' e ')+(x[0].t?' (T'+esc(x[0].t)+')':'')).join('; ');
+    $('#vFrom').value=JSON.stringify([other.t,other.via]);$('#vTo').value=best.via}
+  else{$('#vDup').style.display='none';$('#vTo').value=''}
+  vSum();tClose();try{$('#vdlg').showModal()}catch(e){$('#vdlg').setAttribute('open','')}});
+$('#vFrom').addEventListener('change',vSum);$('#vTo').addEventListener('input',vSum);
+$('#vCancel').addEventListener('click',vClose);
+$('#vGo').addEventListener('click',()=>{
+  const [t,via]=JSON.parse($('#vFrom').value||'["",""]');const to=norm($('#vTo').value);if(!to||to===via)return;
+  const rs=live().filter(r=>tKey(r)===t&&r.via===via);if(!rs.length)return;
+  const z=(live().find(r=>tKey(r)===t&&r.zona)||{}).zona||'';
+  const prev=rs.map(r=>({r,via:r.via,zona:r.zona}));const now=Date.now();
+  rs.forEach(r=>{r.via=to;if(!r.zona&&z)r.zona=z;r.updatedAt=now;r.dirty=true});
+  if(norm($('#via').value)===via)$('#via').value=to;
+  save();render();try{push()}catch(e){}vClose();
+  toast(`"${via}" → "${to}": ${rs.length} ${rs.length===1?'visita':'visite'}`,()=>{const n2=Date.now();prev.forEach(({r,via:v0,zona})=>{r.via=v0;r.zona=zona;r.updatedAt=n2;r.dirty=true});save();render();try{push()}catch(e){}});
+});
+/* ---- correggi il numero di un territorio ---- */
+const nClose=()=>{try{$('#ndlg').close()}catch(e){$('#ndlg').removeAttribute('open')}};
+function nSum(){const f=$('#nFrom').value,t=norm($('#nTo').value);const n=live().filter(r=>tKey(r)===f).length;
+  const exists=t&&t!==f&&live().some(r=>tKey(r)===t);
+  $('#nSum').innerHTML=!t?'Scrivi il numero giusto.':t===f?'È lo stesso numero.':`${n} ${n===1?'visita passa':'visite passano'} da <b>${esc(f||'senza territorio')}</b> a <b>${esc(t)}</b>${exists?'. Il territorio '+esc(t)+' esiste già: verranno uniti.':'.'}`;
+  $('#nGo').disabled=!t||t===f||!n}
+$('#tRen').addEventListener('click',()=>{
+  const ts=terrs(live());if(!ts.length)return;
+  $('#nFrom').innerHTML=ts.map(([k,z])=>`<option value="${esc(k)}">${esc(tLbl(k,z))}</option>`).join('');
+  const pre=tSel||norm($('#terr').value);if(ts.some(([k])=>k===pre))$('#nFrom').value=pre;
+  $('#nTo').value='';$('#nZona').value='';nSum();tClose();try{$('#ndlg').showModal()}catch(e){$('#ndlg').setAttribute('open','')}});
+$('#nFrom').addEventListener('change',nSum);$('#nTo').addEventListener('input',nSum);
+$('#nCancel').addEventListener('click',nClose);
+$('#nGo').addEventListener('click',()=>{
+  const f=$('#nFrom').value,t=norm($('#nTo').value),z=norm($('#nZona').value);if(!t||t===f)return;
+  const rs=live().filter(r=>tKey(r)===f);if(!rs.length)return;
+  const prev=rs.map(r=>({r,terr:r.terr,zona:r.zona}));const pmF=meta[f]?{...meta[f]}:null,pmT=meta[t]?{...meta[t]}:null;
+  const now=Date.now();rs.forEach(r=>{r.terr=t;if(z)r.zona=z;r.updatedAt=now;r.dirty=true});
+  if(pmF&&pmF.rientro){if(!(pmT&&pmT.rientro))meta[t]={rientro:pmF.rientro,upd:now};meta[f]={rientro:'',upd:now};saveMeta();try{pushMeta()}catch(e){}}
+  if(norm($('#terr').value)===f){$('#terr').value=t;if(z)$('#zona').value=z;try{saveCtx()}catch(e){}}
+  if(tSel===f)tSel=t;
+  save();render();dueRefresh();try{push()}catch(e){}nClose();
+  toast(`Territorio ${f||'–'} → ${t}: ${rs.length} ${rs.length===1?'visita spostata':'visite spostate'}`,()=>{const n2=Date.now();
+    prev.forEach(({r,terr,zona})=>{r.terr=terr;r.zona=zona;r.updatedAt=n2;r.dirty=true});
+    if(pmF){meta[f]={...pmF,upd:n2}}if(pmT){meta[t]={...pmT,upd:n2}}else if(pmF&&pmF.rientro){meta[t]={rientro:'',upd:n2}}
+    saveMeta();try{pushMeta()}catch(e){}
+    if(norm($('#terr').value)===t){$('#terr').value=f;try{saveCtx()}catch(e){}}if(tSel===t)tSel=f;
+    save();render();dueRefresh();try{push()}catch(e){}});
+});
+/* ---- riconsegna: elimina il territorio tenendo gli interessati ---- */
+const cClose=()=>{try{$('#cdlg').close()}catch(e){$('#cdlg').removeAttribute('open')}};
+function cPlan(){const t=$('#cTerr').value;const keepRip=$('#cKeepRip').checked;
+  const rs=live().filter(r=>tKey(r)===t);const del=rs.filter(r=>!(r.stato==='int'||(keepRip&&r.stato==='rip')));return {t,rs,del,keep:rs.length-del.length}}
+function cSum(){const {rs,del,keep}=cPlan();const c=s=>del.filter(r=>r.stato===s).length;
+  const pl=(n,a,b)=>`${n} ${n===1?a:b}`;
+  const parts=[['abs','assente','assenti'],['rip','da ripassare','da ripassare'],['no','non interessato','non interessati']].map(([k,a,b])=>c(k)?pl(c(k),a,b):'').filter(Boolean);
+  $('#cSum').innerHTML=rs.length?`Verranno eliminati: <b>${del.length}</b>${parts.length?' ('+esc(parts.join(', '))+')':''}.<br>Restano: <b>${keep}</b> (${esc(pl(rs.filter(r=>r.stato==='int').length,'interessato','interessati')+($('#cKeepRip').checked&&rs.some(r=>r.stato==='rip')?', '+rs.filter(r=>r.stato==='rip').length+' da ripassare':''))}).`:'Nessuna visita in questo territorio.';
+  $('#cGo').disabled=!del.length&&!(meta[$('#cTerr').value]&&meta[$('#cTerr').value].rientro)}
+$('#tRet').addEventListener('click',()=>{
+  const ts=terrs(live()).filter(([k])=>k);if(!ts.length)return;
+  $('#cTerr').innerHTML=ts.map(([k,z])=>`<option value="${esc(k)}">${esc(tLbl(k,z))}</option>`).join('');
+  const pre=tSel||norm($('#terr').value);if(ts.some(([k])=>k===pre))$('#cTerr').value=pre;
+  cSum();tClose();try{$('#cdlg').showModal()}catch(e){$('#cdlg').setAttribute('open','')}});
+$('#cTerr').addEventListener('change',cSum);$('#cKeepRip').addEventListener('change',cSum);
+$('#cCancel').addEventListener('click',cClose);
+$('#cGo').addEventListener('click',()=>{
+  const {t,del}=cPlan();const prevMeta=meta[t]?{...meta[t]}:null;
+  const now=Date.now();del.forEach(r=>{r.deleted=true;r.updatedAt=now;r.dirty=true});
+  if(meta[t]){meta[t]={...meta[t],rientro:'',upd:now};saveMeta();try{pushMeta()}catch(e){}}
+  save();if(tSel===t&&!live().some(r=>tKey(r)===t))tSel='';render();dueRefresh();try{push()}catch(e){}try{bkInfo()}catch(e){}
+  cClose();
+  toast(`Territorio ${t} riconsegnato: ${del.length} eliminati`,()=>{const n2=Date.now();del.forEach(r=>{r.deleted=false;r.updatedAt=n2;r.dirty=true});
+    if(prevMeta){meta[t]={...prevMeta,upd:n2};saveMeta();try{pushMeta()}catch(e){}}save();render();dueRefresh();try{push()}catch(e){}});
+});
+$('#cBk').addEventListener('click',()=>{cClose();bkInfo();$('#bkMsg').textContent='';try{$('#bdlg').showModal()}catch(e){$('#bdlg').setAttribute('open','')}});
+
+
 /* ---- pulsantiera ---- */
-let pc=2,pr=6;
-try{const s=JSON.parse(localStorage.getItem('giro.panel')||'null');if(s){pc=s.c;pr=s.r}}catch(e){}
+let pc=2,pr=6,pcols=[6,6];
+try{const s0=JSON.parse(localStorage.getItem('giro.panel')||'null');if(s0){pc=s0.c||2;pcols=Array.isArray(s0.cols)&&s0.cols.length===pc?s0.cols.slice():Array(pc).fill(s0.r||6)}}catch(e){}
+const fixCols=()=>{while(pcols.length<pc)pcols.push(pcols[pcols.length-1]||6);pcols.length=pc;pr=Math.max(...pcols)};
+fixCols();
+const savePanel=()=>{try{localStorage.setItem('giro.panel',JSON.stringify({c:pc,r:pr,cols:pcols}))}catch(e){}};
 function drawPanel(){
-  $('#pC').textContent=pc;$('#pR').textContent=pr;
+  fixCols();$('#pC').textContent=pc;$('#pR').textContent=pcols.every(n=>n===pcols[0])?pr:'var.';
   const g=$('#pgrid');g.style.gridTemplateColumns=`repeat(${pc},minmax(0,1fr))`;
   const cur=norm($('#camp').value).toUpperCase();let h='';
-  for(let r=1;r<=pr;r++)for(let c=1;c<=pc;c++){const v=`C${c}-${r}`;h+=`<button type="button" data-v="${v}" aria-pressed="${cur===v}" aria-label="Colonna ${c} riga ${r}">${c}-${r}</button>`}
+  for(let c=1;c<=pc;c++){
+    h+=`<div class="pcol">`+(pc>1?`<div class="pcolh"><button type="button" class="sm" data-p="k-${c}" aria-label="Un campanello in meno nella colonna ${c}">−</button><b>${pcols[c-1]}</b><button type="button" class="sm" data-p="k+${c}" aria-label="Un campanello in più nella colonna ${c}">+</button></div>`:'');
+    for(let r=1;r<=pcols[c-1];r++){const v=`C${c}-${r}`;h+=`<button type="button" data-v="${v}" aria-pressed="${cur===v}" aria-label="Colonna ${c} campanello ${r}">${c}-${r}</button>`}
+    h+='</div>';
+  }
   g.innerHTML=h;
 }
-$('#pBtn').addEventListener('click',()=>{const on=$('#panel').classList.toggle('on');$('#pBtn').setAttribute('aria-expanded',on);if(on)drawPanel()});
+
+/* ---- la forma della pulsantiera appartiene al portone ---- */
+const PCODE=/^(?:(.+?)-)?C(\d+)-(\d+)$/i;
+const preOf=c=>{const m=String(c||'').toUpperCase().match(PCODE);return m?(m[1]||''):null};
+function portoneRecs(){const t=norm($('#terr').value),v=norm($('#via').value),c=norm($('#civ').value).toLowerCase();if(!v||!c)return null;
+  const pre=preOf(norm($('#camp').value))||'';
+  return live().filter(r=>tKey(r)===t&&viaKey(r.via)===viaKey(v)&&String(r.civico).toLowerCase()===c&&preOf(r.camp)===pre)}
+function loadShape(){const rs=portoneRecs();$('#pSaved').textContent='';if(!rs||!rs.length)return;
+  const w=rs.filter(r=>r.pan&&Array.isArray(r.pan.cols)).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
+  const o=w||rs.filter(r=>r.pan).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
+  const recMax=cc=>Math.max(0,...rs.map(r=>String(r.camp||'').toUpperCase().match(PCODE)).filter(m=>m&&+m[2]===cc).map(m=>+m[3]));
+  if(w){pc=w.pan.c;pcols=w.pan.cols.slice()}else if(o){pc=o.pan.c;pcols=Array(pc).fill(o.pan.r)}else return;
+  pcols=pcols.map((n,i)=>Math.max(n,recMax(i+1)));fixCols();savePanel();$('#pSaved').textContent=`Forma del portone ${norm($('#via').value)} ${norm($('#civ').value)} caricata.`}
+function saveShape(){const rs=portoneRecs();if(!rs||!rs.length){$('#pSaved').textContent='';return}
+  const now=Date.now();rs.forEach(r=>{r.pan={c:pc,r:pr,cols:pcols.slice()};r.updatedAt=now;r.dirty=true});save();try{push()}catch(e){}
+  $('#pSaved').textContent=`Forma salvata per ${norm($('#via').value)} ${norm($('#civ').value)} (${rs.length} ${rs.length===1?'visita':'visite'}): vale anche per il PDF.`}
+$('#pBtn').addEventListener('click',()=>{const on=$('#panel').classList.toggle('on');$('#pBtn').setAttribute('aria-expanded',on);if(on){loadShape();drawPanel()}});
+$('#civ').addEventListener('change',()=>{if($('#panel').classList.contains('on')){loadShape();drawPanel()}});
 $('#panel').addEventListener('click',e=>{
   const p=e.target.closest('[data-p]');
-  if(p){const k=p.dataset.p;if(k==='c-')pc=Math.max(1,pc-1);if(k==='c+')pc=Math.min(6,pc+1);if(k==='r-')pr=Math.max(1,pr-1);if(k==='r+')pr=Math.min(20,pr+1);
-    try{localStorage.setItem('giro.panel',JSON.stringify({c:pc,r:pr}))}catch(e){}drawPanel();return}
+  if(p){const k=p.dataset.p;
+    if(k==='c-')pc=Math.max(1,pc-1);if(k==='c+')pc=Math.min(6,pc+1);
+    if(k==='r-'){const n=Math.max(1,pr-1);pcols=pcols.map(()=>n)}if(k==='r+'){const n=Math.min(20,pr+1);pcols=pcols.map(()=>n)}
+    const m=/^k([+-])(\d+)$/.exec(k);if(m){const i=+m[2]-1;pcols[i]=Math.max(1,Math.min(20,pcols[i]+(m[1]==='+'?1:-1)))}
+    fixCols();savePanel();saveShape();drawPanel();return}
   const b=e.target.closest('[data-v]');if(b){$('#camp').value=b.dataset.v;drawPanel()}
 });
 $('#camp').addEventListener('input',()=>{if($('#panel').classList.contains('on'))drawPanel()});
@@ -426,7 +608,7 @@ function pVie(){
   const vie=[...new Set(absList().filter(r=>t==='*'||tKey(r)===t).map(r=>r.via))].sort((a,b)=>a.localeCompare(b,'it'));
   $('#pVia').innerHTML='<option value="">Tutte le vie</option>'+vie.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
 }
-function pInfo(){const rs=pRows();const n=rs.length,na=rs.filter(r=>r.stato==='abs').length;$('#pInfo').textContent=`${n} nel PDF: ${na} assenti, ${n-na} da ripassare`;$('#pGo').disabled=!n}
+function pInfo(){const rs=pRows();const n=rs.length,na=rs.filter(r=>r.stato==='abs').length;$('#pInfo').textContent=`${n} ${n===1?'indirizzo':'indirizzi'}: ${na} ${na===1?'assente':'assenti'}, ${n-na} da ripassare`;$('#pGo').disabled=!n}
 $('#pdfBtn').addEventListener('click',()=>{
   const ts=terrs(absList());
   $('#pTerr').innerHTML='<option value="*">Tutti i territori</option>'+ts.map(([k,z])=>`<option value="${esc(k)}">${esc(tLbl(k,z))}</option>`).join('');
@@ -437,6 +619,9 @@ $('#pdfBtn').addEventListener('click',()=>{
 });
 $('#pTerr').addEventListener('change',()=>{pVie();pInfo()});
 $('#pVia').addEventListener('change',pInfo);
+try{const f0=localStorage.getItem('giro.pdfFmt');if(f0)$('#pFmt').value=f0}catch(e){}
+const fmtHint=()=>{const v=$('#pFmt').value;$('#pFmtHint').textContent=v==='book'?'Stampa fronte/retro (lato lungo), dimensioni reali 100%. Piega a metà portando la parte alta dietro, poi ancora a metà portando la sinistra dietro. Taglia il bordo superiore piegato. 8 pagine per foglio.':v==='a6'?'Stampa a dimensioni reali (100%) e taglia lungo le linee tratteggiate.':''};
+$('#pFmt').addEventListener('change',()=>{try{localStorage.setItem('giro.pdfFmt',$('#pFmt').value)}catch(e){}fmtHint()});fmtHint();
 ['#pAbs','#pRip'].forEach(id=>$(id).addEventListener('change',()=>{const v=$('#pVia').value;pVie();if([...$('#pVia').options].some(o=>o.value===v))$('#pVia').value=v;pInfo()}));
 $('#pCancel').addEventListener('click',()=>{try{$('#pdlg').close()}catch(e){$('#pdlg').removeAttribute('open')}});
 /* ---- mini generatore PDF (nessuna libreria esterna, funziona offline) ---- */
@@ -452,24 +637,46 @@ const twmm=(s,size,b)=>tw(s,size,b)*25.4/72;
 const hex=h=>{const n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255].map(v=>v.toFixed(3)).join(' ')};
 const PC={ink:'#111111',mut:'#5f5f5a',line:'#d6d6d0',abs:'#e0670b',absBg:'#fdf0e6',rip:'#a3227a',ripBg:'#f8e9f3',int:'#1f4fd1',intBg:'#e9effc'};
 class MiniPdf{
-  constructor(){this.pages=[];this.addPage()}
+  constructor(k=1,Hpt=841.89,Wpt=595.28){this.k=k;this.Hpt=Hpt;this.Wpt=Wpt;this.H=Hpt/k;this.pages=[];this.addPage()}
   addPage(){this.cur=[];this.pages.push(this.cur)}
   static p(mm){return mm*72/25.4}
   text(s,x,y,{size=10,bold=false,color=PC.ink,align='left'}={}){
     let X=MiniPdf.p(x);if(align==='right')X-=tw(s,size,bold);
-    this.cur.push(`BT /${bold?'F2':'F1'} ${size} Tf ${hex(color)} rg ${X.toFixed(2)} ${(841.89-MiniPdf.p(y)).toFixed(2)} Td (${enc(s)}) Tj ET`)}
-  line(x1,y1,x2,y2,w=.3,color=PC.ink){this.cur.push(`${hex(color)} RG ${(w*72/25.4).toFixed(2)} w ${MiniPdf.p(x1).toFixed(2)} ${(841.89-MiniPdf.p(y1)).toFixed(2)} m ${MiniPdf.p(x2).toFixed(2)} ${(841.89-MiniPdf.p(y2)).toFixed(2)} l S`)}
-  rect(x,y,w,h,fill,stroke){const a=`${MiniPdf.p(x).toFixed(2)} ${(841.89-MiniPdf.p(y+h)).toFixed(2)} ${MiniPdf.p(w).toFixed(2)} ${MiniPdf.p(h).toFixed(2)} re`;
+    this.cur.push(`BT /${bold?'F2':'F1'} ${size} Tf ${hex(color)} rg ${X.toFixed(2)} ${(this.H-MiniPdf.p(y)).toFixed(2)} Td (${enc(s)}) Tj ET`)}
+  line(x1,y1,x2,y2,w=.3,color=PC.ink){this.cur.push(`${hex(color)} RG ${(w*72/25.4).toFixed(2)} w ${MiniPdf.p(x1).toFixed(2)} ${(this.H-MiniPdf.p(y1)).toFixed(2)} m ${MiniPdf.p(x2).toFixed(2)} ${(this.H-MiniPdf.p(y2)).toFixed(2)} l S`)}
+  rect(x,y,w,h,fill,stroke){const a=`${MiniPdf.p(x).toFixed(2)} ${(this.H-MiniPdf.p(y+h)).toFixed(2)} ${MiniPdf.p(w).toFixed(2)} ${MiniPdf.p(h).toFixed(2)} re`;
     if(fill&&stroke)this.cur.push(`${hex(fill)} rg ${hex(stroke)} RG 0.6 w ${a} B`);else if(fill)this.cur.push(`${hex(fill)} rg ${a} f`);else this.cur.push(`${hex(stroke||PC.ink)} RG 0.6 w ${a} S`)}
   wrap(s,size,maxMm){const max=MiniPdf.p(maxMm);const out=[];for(const para of String(s).split(/\n/)){let line='';for(const w of para.split(/\s+/)){const t=line?line+' '+w:w;if(tw(t,size)<=max||!line)line=t;else{out.push(line);line=w}}out.push(line)}return out}
-  output(){
-    const objs=[];const n=this.pages.length;
+  output(impose){
+    const kcm=this.k!==1?`${this.k.toFixed(4)} 0 0 ${this.k.toFixed(4)} 0 0 cm\n`:'';
+    // A6 -> 4 per foglio A4: ogni pagina A6 va in un quarto del foglio, con linee di taglio tratteggiate
+    let sheets=this.pages.map(ops=>kcm+ops.join('\n')),MW=this.Wpt,MH=this.Hpt;
+    if(impose==='book'){
+      // libretto: 8 pagine A6 per foglio A4 stampato fronte/retro e piegato in quattro
+      // fronte: [5↓ 4↓ / 8 1]   retro: [3↓ 6↓ / 2 7]   (↓ = capovolta)
+      const W=this.Wpt,H=this.Hpt;MW=595.28;MH=841.89;const out=[];
+      const cell=(ops,j,rot)=>{if(!ops)return '';const tx=(j%2)*W,ty=j<2?MH-H:0;
+        const m=rot?`-1 0 0 -1 ${(tx+W).toFixed(2)} ${(ty+H).toFixed(2)} cm`:`1 0 0 1 ${tx.toFixed(2)} ${ty.toFixed(2)} cm`;
+        return `q ${m} 0 0 ${W.toFixed(2)} ${H.toFixed(2)} re W n\n${kcm}${ops.join('\n')}\nQ\n`};
+      const marks=`q [2 4] 0 d 0.75 G 0.3 w ${W.toFixed(2)} 0 m ${W.toFixed(2)} ${MH} l S 0 ${(MH/2).toFixed(2)} m ${MW} ${(MH/2).toFixed(2)} l S Q`;
+      for(let i=0;i<this.pages.length;i+=8){const P=k=>this.pages[i+k-1];
+        out.push(cell(P(5),0,1)+cell(P(4),1,1)+cell(P(8),2,0)+cell(P(1),3,0)+marks);
+        out.push(cell(P(3),0,1)+cell(P(6),1,1)+cell(P(2),2,0)+cell(P(7),3,0)+marks)}
+      sheets=out}
+    else if(impose){const W=this.Wpt,H=this.Hpt;MW=595.28;MH=841.89;const out=[];
+      for(let i=0;i<this.pages.length;i+=4){let b='';
+        this.pages.slice(i,i+4).forEach((ops,j)=>{const tx=(j%2)*W,ty=j<2?MH-H:0;
+          b+=`q 1 0 0 1 ${tx.toFixed(2)} ${ty.toFixed(2)} cm 0 0 ${W.toFixed(2)} ${H.toFixed(2)} re W n\n${kcm}${ops.join('\n')}\nQ\n`});
+        b+=`q [4 3] 0 d 0.6 G 0.4 w ${W.toFixed(2)} 0 m ${W.toFixed(2)} ${MH} l S 0 ${(MH/2).toFixed(2)} m ${MW} ${(MH/2).toFixed(2)} l S Q`;
+        out.push(b)}
+      sheets=out}
+    const objs=[];const n=sheets.length;
     objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
-    objs[2]=`<< /Type /Pages /Kids [${this.pages.map((_,i)=>`${5+i*2} 0 R`).join(' ')}] /Count ${n} >>`;
+    objs[2]=`<< /Type /Pages /Kids [${sheets.map((_,i)=>`${5+i*2} 0 R`).join(' ')}] /Count ${n} >>`;
     objs[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
     objs[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-    this.pages.forEach((ops,i)=>{const pi=5+i*2,ci=pi+1;const body=ops.join('\n');
-      objs[pi]=`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${ci} 0 R >>`;
+    sheets.forEach((body,i)=>{const pi=5+i*2,ci=pi+1;
+      objs[pi]=`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${MW} ${MH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${ci} 0 R >>`;
       objs[ci]=`<< /Length ${body.length} >>\nstream\n${body}\nendstream`});
     let s='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';const off=[];
     for(let i=1;i<objs.length;i++){off[i]=s.length;s+=`${i} 0 obj\n${objs[i]}\nendobj\n`}
@@ -479,112 +686,151 @@ class MiniPdf{
     const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;return b}
 }
 const pill=(d,label,x,y,col)=>{const w=twmm(label,8,true)+3.2;d.rect(x,y-3.3,w,4.6,col);d.text(label,x+1.6,y,{size:8,bold:true,color:'#ffffff'});return w};
-function legend(d,rows,y,L,R,asPanel){
+function legend(d,rows,y,L,R,asPanel,A6){
   const hasCamp=rows.some(r=>r.camp),hasRip=rows.some(r=>r.stato==='rip');
-  const textW=hasCamp?R-L-46:R-L-10;
+  const fs=A6?7.5:9,lh=A6?3.4:4.3,diag=hasCamp&&!A6;
+  const textW=diag?R-L-46:R-L-10;
   const lines=[];
-  if(hasCamp){lines.push('Campanello: C1-1 = colonna 1 (la prima a sinistra), riga 1 (il primo campanello in alto).');
+  if(hasCamp){lines.push('Campanello: C1-1 = colonna 1 (la prima a sinistra), campanello 1 (il primo in alto).');
     lines.push('Esempio: C2-3 = seconda colonna da sinistra, terzo campanello dall\'alto.');
     if(asPanel)lines.push('I campanelli sono disegnati come sulla pulsantiera: colorati quelli da visitare, bianchi gli altri.')}
   lines.push('Passaggi = quante volte si è già suonato. Ultimo passaggio = data e ora dell\'ultima volta.');
-  const wr=lines.flatMap(l=>d.wrap(l,9,textW));
-  const esitoY=11+wr.length*4.3+2;
-  const h=Math.max(esitoY+(hasRip?11:6),hasCamp?33:0);
+  const wr=lines.flatMap(l=>d.wrap(l,fs,textW));
+  const esitoY=(A6?9.5:11)+wr.length*lh+2;
+  const ripTxt=d.wrap('ha accettato una pubblicazione, rivisitare (vedi note)',fs,R-L-10-twmm('Ripassare',8,true)-5);
+  const h=Math.max(esitoY+(hasRip?6+ripTxt.length*lh:6),diag?33:0);
   d.rect(L,y,R-L,h,'#f6f6f3');d.rect(L,y,1.6,h,PC.int);
-  d.text('Come leggere questo elenco',L+5,y+6,{size:10,bold:true});
-  wr.forEach((l,i)=>d.text(l,L+5,y+11+i*4.3,{size:9,color:PC.mut}));
+  d.text('Come leggere questo elenco',L+5,y+(A6?5:6),{size:A6?8.5:10,bold:true});
+  wr.forEach((l,i)=>d.text(l,L+5,y+(A6?9.5:11)+i*lh,{size:fs,color:PC.mut}));
   let ex=L+5,ey=y+esitoY;
-  ex+=pill(d,'Assente',ex,ey,PC.abs)+2;d.text('nessuno in casa',ex,ey,{size:9,color:PC.mut});
-  if(hasRip){ey+=5.5;ex=L+5;ex+=pill(d,'Ripassare',ex,ey,PC.rip)+2;d.text('ha accettato una pubblicazione, rivisitare (vedi note)',ex,ey,{size:9,color:PC.mut})}
-  if(hasCamp){const x0=R-37,y0=y+10,cwd=14,ch=5.6;
+  ex+=pill(d,'Assente',ex,ey,PC.abs)+2;d.text('nessuno in casa',ex,ey,{size:fs,color:PC.mut});
+  if(hasRip){ey+=5.5;ex=L+5;ex+=pill(d,'Ripassare',ex,ey,PC.rip)+2;ripTxt.forEach((t,i)=>d.text(t,ex,ey+i*lh,{size:fs,color:PC.mut}))}
+  if(diag){const x0=R-37,y0=y+10,cwd=14,ch=5.6;
     d.text('Pulsantiera',x0,y0-2.2,{size:8,color:PC.mut});
     d.rect(x0-2.5,y0-0.8,2*cwd+3+5,3*(ch+1.6)+0.6,'#ffffff',PC.line);
     for(let c=0;c<2;c++)for(let r=0;r<3;r++){const x=x0+c*(cwd+3),yy=y0+r*(ch+1.6);const first=c===0&&r===0;
       d.rect(x,yy,cwd,ch,first?PC.int:'#ffffff',first?null:PC.line);
       d.text(`C${c+1}-${r+1}`,x+cwd/2-twmm(`C${c+1}-${r+1}`,8,first)/2,yy+3.9,{size:8,bold:first,color:first?'#ffffff':PC.ink})}}
-  return y+h+8;
+  return y+h+(A6?5:8);
 }
-function buildPdf(rows,withNote,scope,asPanel){
-  const d=new MiniPdf();const L=15,R=195,B=280;let y=16;
+function buildPdfK(rows,withNote,scope,asPanel,k,fmt){
+  const A6=fmt==='a6'||fmt==='book';
+  const PW=(A6?105:210)/k,PH=(A6?148:297)/k;
+  const d=new MiniPdf(k,A6?419.53:841.89,A6?297.64:595.28);const L=A6?7:15,R=PW-L,B=PH-(A6?11:17);let y=16;
+  const TOP=A6?14:20;
   const today=new Date().toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'});
   const title=rows.every(r=>r.stato==='abs')?'Assenti da ripassare':rows.every(r=>r.stato==='rip')?'Da ripassare':'Assenti e da ripassare';
-  d.rect(0,0,210,5,PC.abs);d.rect(105,0,105,5,PC.int);
-  y=20;d.text('Note di casa in casa',L,y-6+2,{size:8,bold:true,color:PC.int});
-  d.text(title,L,y+5,{size:18,bold:true});y+=12;
-  d.text(`${scope} · ${rows.length} ${rows.length===1?'indirizzo da visitare':'indirizzi da visitare'} · creato il ${today}`,L,y,{size:10,color:PC.mut});y+=7;
-  y=legend(d,rows,y,L,R,asPanel);
-  const X=withNote?{civ:L+4,camp:L+17,es:L+36,pas:L+59,ult:L+74,note:L+102}:{civ:L+4,camp:L+26,es:L+56,pas:L+86,ult:L+106};
-  const head=()=>{const o={size:8,bold:true,color:PC.mut};d.text('Civico',X.civ,y,o);d.text('Campanello',X.camp,y,o);d.text('Esito',X.es,y,o);d.text('Passaggi',X.pas,y,o);d.text('Ultimo passaggio',X.ult,y,o);if(withNote)d.text('Note',X.note,y,o);y+=5};
+  d.rect(0,0,PW,A6?3:5,PC.abs);d.rect(PW/2,0,PW/2,A6?3:5,PC.int);
+  y=A6?11:20;d.text('Note di casa in casa',L,y-(A6?3:4),{size:A6?6.5:8,bold:true,color:PC.int});
+  d.text(title,L,y+(A6?3.5:5),{size:A6?13:18,bold:true});y+=A6?8.5:12;
+  d.wrap(`${scope} · ${rows.length} ${rows.length===1?'indirizzo da visitare':'indirizzi da visitare'} · creato il ${today}`,A6?7.5:10,R-L).forEach(t=>{d.text(t,L,y,{size:A6?7.5:10,color:PC.mut});y+=A6?3.4:4.4});y+=A6?1.5:2.6;
+  y=legend(d,rows,y,L,R,asPanel,A6);
+  const X=A6?{civ:L+3,camp:L+13,es:L+32,pas:L+53,ult:L+63}:withNote?{civ:L+4,camp:L+17,es:L+36,pas:L+59,ult:L+74,note:L+102}:{civ:L+4,camp:L+26,es:L+56,pas:L+86,ult:L+106};
+  const head=()=>{const o={size:A6?6.5:8,bold:true,color:PC.mut};d.text(A6?'Civ.':'Civico',X.civ,y,o);d.text(A6?'Campan.':'Campanello',X.camp,y,o);d.text('Esito',X.es,y,o);d.text(A6?'Pass.':'Passaggi',X.pas,y,o);d.text(A6?'Ultimo':'Ultimo passaggio',X.ult,y,o);if(withNote&&!A6)d.text('Note',X.note,y,o);y+=A6?4:5};
   const groups=new Map();rows.forEach(r=>{const k=tKey(r)+'|'+r.via;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)});
-  const street=(via,r0,cont,noHead)=>{d.text(via+(cont?' (segue)':''),L,y,{size:12,bold:true});
-    if(!cont&&(r0.terr||r0.zona))d.text(tLbl(r0.terr,r0.zona),R,y,{size:9,color:PC.mut,align:'right'});
+  const street=(via,r0,cont,noHead)=>{const vt=via+(cont?' (segue)':''),vs=A6?10.5:12;d.text(vt,L,y,{size:vs,bold:true});
+    const tl=(r0.terr||r0.zona)?tLbl(r0.terr,r0.zona):'';
+    if(!cont&&tl&&twmm(vt,vs,true)+twmm(tl,A6?7:9)+4<R-L)d.text(tl,R,y,{size:A6?7:9,color:PC.mut,align:'right'});
     y+=2;d.rect(L,y,R-L,.7,PC.ink);y+=noHead?7:5;if(!noHead)head()};
   const CODE=/^(?:(.+?)-)?C(\d+)-(\d+)$/i;
-  const drawPanels=(rs,via)=>{
+  const gap=A6?1.5:2,CH=A6?9:10.5;
+  const chFor=nr=>A6?Math.max(5.5,Math.min(CH,(B-TOP-30+gap)/nr-gap)):CH;
+  // prepara i portoni (civico + eventuale scala) con forma e altezza
+  const portoni=rs=>{
     const by=new Map();
-    rs.forEach(r=>{const m=String(r.camp||'').toUpperCase().match(CODE);const k=r.civico+'|'+(m&&m[1]||'');if(!by.has(k))by.set(k,[]);by.get(k).push({r,c:+m[2],rw:+m[3]})});
-    for(const items of by.values()){
+    rs.forEach(r=>{const m=String(r.camp||'').toUpperCase().match(CODE);const k=String(r.civico).toLowerCase()+'|'+(m&&m[1]||'');if(!by.has(k))by.set(k,[]);by.get(k).push({r,c:+m[2],rw:+m[3]})});
+    return [...by.values()].map(items=>{
       const r0=items[0].r,pre=String(r0.camp).toUpperCase().match(CODE)[1]||'';
-      let nc=Math.max(...items.map(i=>i.c)),nr=Math.max(...items.map(i=>i.rw));
-      items.forEach(i=>{if(i.r.pan){nc=Math.max(nc,i.r.pan.c);nr=Math.max(nr,i.r.pan.r)}});
-      nc=Math.min(nc,8);
-      const gap=2,cwd=Math.min(30,(R-L-12-(nc-1)*gap)/nc),ch=10.5,pw=nc*cwd+(nc-1)*gap+8;
-      const notes=withNote?items.filter(i=>i.r.nota).map(i=>`${i.r.camp}: ${i.r.nota}`).flatMap(t=>d.wrap(t,9,R-L-4)):[];
-      const na=items.filter(i=>i.r.stato==='abs').length,nrp=items.length-na;
-      const title=()=>{d.text(`Civico ${r0.civico||'–'}${pre?' · scala '+pre:''}`,L,y,{size:11,bold:true});
-        d.text([na?`${na} ${na===1?'assente':'assenti'}`:'',nrp?`${nrp} da ripassare`:''].filter(Boolean).join(' · '),R,y,{size:9,color:PC.mut,align:'right'});y+=3};
-      if(y+14+Math.min(nr,4)*(ch+gap)>B){d.addPage();y=20;street(via,r0,true,true)}
-      title();
-      let row=1;
-      while(row<=nr){
-        const fit=Math.max(1,Math.floor((B-y-6)/(ch+gap)));const last=Math.min(nr,row+fit-1);
-        const ph=(last-row+1)*(ch+gap)-gap+8;
-        d.rect(L,y,pw,ph,'#ecece7',PC.line);
-        for(let rr=row;rr<=last;rr++)for(let cc=1;cc<=nc;cc++){
-          const x=L+4+(cc-1)*(cwd+gap),yy=y+4+(rr-row)*(ch+gap);
-          const it=items.find(i=>i.c===cc&&i.rw===rr);const code=`C${cc}-${rr}`;
-          if(it){const rip=it.r.stato==='rip',col=rip?PC.rip:PC.abs;
-            d.rect(x,yy,cwd,ch,col);
-            d.text(code,x+2,yy+4.4,{size:9,bold:true,color:'#ffffff'});
-            const sub=`${rip?'Ripassare':'Assente'} · ${it.r.tentativi||1}x`;
-            if(twmm(sub,7)<cwd-3)d.text(sub,x+2,yy+8.5,{size:7,color:'#ffffff'});
-            if(withNote&&it.r.nota&&cwd>14)d.text('nota',x+cwd-1.5,yy+4.4,{size:6.5,bold:true,color:'#ffffff',align:'right'});
-          }else{d.rect(x,yy,cwd,ch,'#ffffff',PC.line);d.text(code,x+2,yy+4.4,{size:8,color:'#b5b5ae'})}
-        }
-        y+=ph+2;row=last+1;
-        if(row<=nr){d.addPage();y=20;street(via,r0,true,true);title()}
-      }
-      if(notes.length){if(y+notes.length*4.2>B){d.addPage();y=20}
-        notes.forEach(t=>{d.text(t,L+2,y+3,{size:9,color:PC.ink});y+=4.2});y+=1}
-      y+=5;
-    }
+      const recC=Math.max(...items.map(i=>i.c));
+      // forma: quella salvata più di recente con le colonne indicate una per una
+      const withCols=items.filter(i=>i.r.pan&&Array.isArray(i.r.pan.cols)).sort((a,b)=>(b.r.updatedAt||0)-(a.r.updatedAt||0));
+      let nc,colLen=[];
+      if(withCols.length){const pan=withCols[0].r.pan;nc=Math.max(recC,pan.c);
+        for(let cc=1;cc<=nc;cc++)colLen[cc]=Math.max(pan.cols[cc-1]||0,...items.filter(i=>i.c===cc).map(i=>i.rw),0)}
+      else{let nr0=Math.max(...items.map(i=>i.rw));nc=recC;items.forEach(i=>{if(i.r.pan){nc=Math.max(nc,i.r.pan.c);nr0=Math.max(nr0,i.r.pan.r)}});
+        for(let cc=1;cc<=nc;cc++)colLen[cc]=nr0}
+      nc=Math.min(nc,8);const nr=Math.max(...colLen.slice(1,nc+1));
+      const cwd=Math.min(30,(R-L-12-(nc-1)*gap)/nc),pw=nc*cwd+(nc-1)*gap+8;
+      const notes=withNote?items.filter(i=>i.r.nota).map(i=>`${i.r.camp}: ${i.r.nota}`).flatMap(t=>d.wrap(t,A6?7.5:9,R-L-4)):[];
+      const ch=chFor(nr);
+      const h=3+nr*(ch+gap)-gap+8+2+notes.length*4.2+(notes.length?1:0)+5;
+      return {items,r0,pre,nc,nr,colLen,cwd,pw,notes,h,ch};
+    });
   };
+  const drawPortone=(P,via)=>{
+    const {items,r0,pre,nc,nr,colLen,cwd,pw,notes,ch}=P;const cy=ch<8?ch/2+1.4:4.4;
+    const na=items.filter(i=>i.r.stato==='abs').length,nrp=items.length-na;
+    const title=()=>{d.text(`Civico ${r0.civico||'–'}${pre?' · scala '+pre:''}`,L,y,{size:A6?9.5:11,bold:true});
+      d.text([na?`${na} ${na===1?'assente':'assenti'}`:'',nrp?`${nrp} da ripassare`:''].filter(Boolean).join(' · '),R,y,{size:A6?7:9,color:PC.mut,align:'right'});y+=3};
+    // un portone non si divide: se non ci sta, va tutto alla pagina dopo
+    if(y+P.h>B&&y>TOP+10){d.addPage();y=TOP;street(via,r0,true,true)}
+    title();
+    let row=1;
+    while(row<=nr){
+      const fit=Math.max(1,Math.floor((B-y-6)/(ch+gap)));const last=Math.min(nr,row+fit-1);
+      const ph=(last-row+1)*(ch+gap)-gap+8;
+      d.rect(L,y,pw,ph,'#ecece7',PC.line);
+      for(let rr=row;rr<=last;rr++)for(let cc=1;cc<=nc;cc++){
+        if(rr>colLen[cc])continue;
+        const x=L+4+(cc-1)*(cwd+gap),yy=y+4+(rr-row)*(ch+gap);
+        const it=items.find(i=>i.c===cc&&i.rw===rr);const code=`C${cc}-${rr}`;
+        if(it){const rip=it.r.stato==='rip',col=rip?PC.rip:PC.abs;
+          d.rect(x,yy,cwd,ch,col);
+          d.text(code,x+(A6?1.4:2),yy+cy,{size:A6?7.5:9,bold:true,color:'#ffffff'});
+          const sub=`${rip?'Ripassare':'Assente'} · ${it.r.tentativi||1}x`;
+          if(ch>=8&&twmm(sub,A6?6:7)<cwd-3)d.text(sub,x+(A6?1.4:2),yy+(A6?7.4:8.5),{size:A6?6:7,color:'#ffffff'});
+          if(withNote&&it.r.nota&&cwd>14)d.text('nota',x+cwd-1.5,yy+cy,{size:6.5,bold:true,color:'#ffffff',align:'right'});
+        }else{d.rect(x,yy,cwd,ch,'#ffffff',PC.line);d.text(code,x+(A6?1.4:2),yy+cy,{size:A6?7:8,color:'#b5b5ae'})}
+      }
+      y+=ph+2;row=last+1;
+      if(row<=nr){d.addPage();y=TOP;street(via,r0,true,true);title()}   // solo se il portone è più alto di una pagina intera
+    }
+    if(notes.length){notes.forEach(t=>{d.text(t,L+2,y+3,{size:A6?7.5:9,color:PC.ink});y+=A6?3.5:4.2});y+=1}
+    y+=5;
+  };
+  const rowH=r=>{if(A6){const nl=withNote&&r.nota?d.wrap(r.nota,7.5,R-L-6):[];return {nl,h:6.6+nl.length*3.4}}
+    const nl=withNote&&r.nota?d.wrap(r.nota,9.5,R-X.note-2):[];return {nl,h:Math.max(1,nl.length)*4.4+3.4}};
   for(const rs0 of groups.values()){
     const via=rs0[0].via||'Senza via';
     const panelRs=asPanel?rs0.filter(r=>CODE.test(String(r.camp||''))):[];
     const rs=rs0.filter(r=>!panelRs.includes(r));
-    if(y>B-24){d.addPage();y=20}
-    street(via,rs0[0],false,panelRs.length>0||!rs.length);
-    if(panelRs.length){drawPanels(panelRs,via);if(rs.length)head()}
-    for(const r of rs){
-      const nl=withNote&&r.nota?d.wrap(r.nota,9.5,R-X.note-2):[];
-      const h=Math.max(1,nl.length)*4.4+3.4;
-      if(y+h>B){d.addPage();y=20;street(via,rs[0],true)}
-      const rip=r.stato==='rip',col=rip?PC.rip:PC.abs;
-      d.rect(L,y-4.2,R-L,h-0.8,rip?PC.ripBg:PC.absBg);d.rect(L,y-4.2,1.4,h-0.8,col);
-      d.text(r.civico||'–',X.civ,y,{size:11,bold:true});
-      d.text(r.camp||'–',X.camp,y,{size:10,bold:!!r.camp,color:r.camp?PC.int:PC.mut});
-      pill(d,rip?'Ripassare':'Assente',X.es,y,col);
-      d.text(String(r.tentativi||1),X.pas+4,y,{size:10});
-      d.text(new Date(r.ultima||r.createdAt).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),X.ult,y,{size:10});
-      nl.forEach((t,i)=>d.text(t,X.note,y+i*4.4,{size:9.5}));
-      y+=h;
+    const ports=panelRs.length?portoni(panelRs):[];
+    // civici dell'elenco normale raggruppati, per non spezzarli
+    const civs=[];rs.forEach(r=>{const k=String(r.civico).toLowerCase();let g=civs.find(x=>x.k===k);if(!g){g={k,rows:[],h:0};civs.push(g)}const m=rowH(r);g.rows.push({r,...m});g.h+=m.h});
+    // la via non resta da sola in fondo alla pagina
+    const firstH=ports.length?ports[0].h:(civs.length?civs[0].h+5:10);
+    if(y+12+Math.min(firstH,B-40)>B&&y>TOP+10){d.addPage();y=TOP}
+    street(via,rs0[0],false,ports.length>0||!rs.length);
+    ports.forEach(P=>drawPortone(P,via));
+    if(rs.length&&ports.length){if(y+5+civs[0].h>B){d.addPage();y=TOP;street(via,rs0[0],true,true)}head()}
+    for(const g of civs){
+      if(y+g.h>B&&g.h<B-TOP-10){d.addPage();y=TOP;street(via,rs0[0],true)}
+      for(const {r,nl,h} of g.rows){
+        if(y+h>B){d.addPage();y=TOP;street(via,rs0[0],true)}
+        const rip=r.stato==='rip',col=rip?PC.rip:PC.abs;
+        d.rect(L,y-4.2,R-L,h-0.8,rip?PC.ripBg:PC.absBg);d.rect(L,y-4.2,1.4,h-0.8,col);
+        const fz=A6?8.5:10;
+        d.text(r.civico||'–',X.civ,y,{size:A6?9.5:11,bold:true});
+        d.text(r.camp||'–',X.camp,y,{size:fz,bold:!!r.camp,color:r.camp?PC.int:PC.mut});
+        pill(d,rip?'Ripassare':'Assente',X.es,y,col);
+        d.text(String(r.tentativi||1),X.pas+(A6?2:4),y,{size:fz});
+        d.text(new Date(r.ultima||r.createdAt).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),X.ult,y,{size:fz});
+        nl.forEach((t,i)=>A6?d.text(t,X.civ,y+4.2+i*3.4,{size:7.5}):d.text(t,X.note,y+i*4.4,{size:9.5}));
+        y+=h;
+      }
     }
     y+=5;
   }
   const n=d.pages.length;
-  d.pages.forEach((p,i)=>{d.cur=p;d.text('Note di casa in casa',L,290,{size:8,color:PC.mut});d.text(`Pagina ${i+1} di ${n}`,R,290,{size:8,color:PC.mut,align:'right'})});
-  return d.output();
+  d.pages.forEach((p,i)=>{d.cur=p;const fy=PH-(A6?5:7),o={size:A6?6.5:8,color:PC.mut};d.text('Note di casa in casa',L,fy,o);d.text(`Pagina ${i+1} di ${n}`,R,fy,{...o,align:'right'})});
+  return {bytes:d.output(fmt==='book'?'book':A6),n,fill:d.pages.length?(y-TOP)/(B-TOP):1};
+}
+/* Se rimpicciolendo un po' tutto (fino all'80%) si risparmia una pagina, usa la versione ridotta. */
+function buildPdf(rows,withNote,scope,asPanel,fmt){
+  const base=buildPdfK(rows,withNote,scope,asPanel,1,fmt);
+  if(base.n<2)return base.bytes;
+  for(const k of [0.95,0.9,0.85,0.8]){const t=buildPdfK(rows,withNote,scope,asPanel,k,fmt);if(t.n<base.n)return t.bytes}
+  return base.bytes;
 }
 
 /* ---- condividi un file (menu di iOS) o, in mancanza, scaricalo ---- */
@@ -598,12 +844,36 @@ async function shareFile(bytes,name,type){
   setTimeout(()=>URL.revokeObjectURL(url),60000);return 'downloaded';
 }
 const slug=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+/* ---- testo per Note (o Google Keep su Android) ---- */
+function buildText(rows,withNote,scope){
+  const today=new Date().toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'});
+  const out=[`Da ripassare – ${scope}`,`Creato il ${today} · ${rows.length} ${rows.length===1?'indirizzo':'indirizzi'}`];
+  let lt=null,lv=null;
+  for(const r of rows){
+    const k=tKey(r);
+    if(k!==lt){lt=k;lv=null;const z=(rows.find(x=>tKey(x)===k&&x.zona)||{}).zona;out.push('',`TERRITORIO ${k||'–'}${z?' · '+z:''}`)}
+    if(r.via!==lv){lv=r.via;out.push('',r.via||'Senza via')}
+    const pass=r.tentativi>1?` (${r.tentativi} passaggi)`:'';
+    let line=`${r.civico||'–'}${r.camp?' '+r.camp:''} · ${r.stato==='rip'?'Ripassare':'Assente'}${pass}`;
+    if(withNote&&r.nota)line+=` – ${r.nota.replace(/\s+/g,' ')}`;
+    out.push(line);
+  }
+  if(rows.some(r=>r.camp))out.push('','Campanello C1-1 = colonna 1 (a sinistra), campanello 1 (in alto).');
+  return out.join('\n');
+}
+$('#pTxt').addEventListener('click',async()=>{
+  const msg=t=>$('#pMsg').textContent=t;const rows=pRows();if(!rows.length)return;
+  const t=$('#pTerr').value,v=$('#pVia').value;const zt=t==='*'?'':(terrs(rows)[0]||['',''])[1];
+  const text=buildText(rows,$('#pNote').checked,[t==='*'?'Tutti i territori':tLbl(t,zt),v||'tutte le vie'].join(' · '));
+  if(navigator.share){try{await navigator.share({title:'Da ripassare',text});msg('Testo condiviso. In Note: seleziona le righe e tocca il pulsante checklist per spuntarle.');return}catch(e){if(e&&e.name==='AbortError'){msg('Condivisione annullata.');return}}}
+  try{await navigator.clipboard.writeText(text);msg('Testo copiato: aprilo in Note (o Keep) e incolla.')}catch(e){msg('Non sono riuscito a copiare il testo.')}
+});
 $('#pGo').addEventListener('click',async()=>{
   const msg=t=>$('#pMsg').textContent=t;
   const t=$('#pTerr').value,v=$('#pVia').value;const rows=pRows();if(!rows.length)return;
   const zt=t==='*'?'':(terrs(rows)[0]||['',''])[1];
   const scope=[t==='*'?'Tutti i territori':tLbl(t,zt),v||'tutte le vie'].join(' · ');
-  let bytes;try{bytes=buildPdf(rows,$('#pNote').checked,scope,$('#pPan').checked)}catch(e){msg('Errore nella creazione del PDF.');return}
+  let bytes;try{bytes=buildPdf(rows,$('#pNote').checked,scope,$('#pPan').checked,$('#pFmt').value)}catch(e){msg('Errore nella creazione del PDF.');return}
   const name=`da-ripassare-${slug((t==='*'?'':'t'+t+'-')+(v||'tutte-le-vie'))}-${new Date().toISOString().slice(0,10)}.pdf`;
   const res=await shareFile(bytes,name,'application/pdf');
   msg(res==='cancel'?'Condivisione annullata.':res==='shared'?'PDF condiviso.':'PDF scaricato.');
@@ -618,7 +888,7 @@ function bkInfo(){let t=0;try{t=+localStorage.getItem(BK)||0}catch(e){}
 $('#bkBtn').addEventListener('click',()=>{bkInfo();$('#bkMsg').textContent='';try{$('#bdlg').showModal()}catch(e){$('#bdlg').setAttribute('open','')}});
 $('#bkClose').addEventListener('click',()=>{try{$('#bdlg').close()}catch(e){$('#bdlg').removeAttribute('open')}});
 $('#bkSave').addEventListener('click',async()=>{
-  const data=JSON.stringify({app:'note-di-casa-in-casa',v:1,esportato:new Date().toISOString(),visite:Object.values(items)});
+  const data=JSON.stringify({app:'note-di-casa-in-casa',v:1,esportato:new Date().toISOString(),visite:Object.values(items),territori:meta});
   const res=await shareFile(new TextEncoder().encode(data),`backup-note-casa-${new Date().toISOString().slice(0,10)}.json`,'application/json');
   if(res!=='cancel'){try{localStorage.setItem(BK,String(Date.now()))}catch(e){}bkInfo()}
   $('#bkMsg').textContent=res==='cancel'?'Backup annullato.':'Backup creato: conservalo in File, iCloud o mandalo a te stesso.';
@@ -629,13 +899,31 @@ $('#bkFile').addEventListener('change',async e=>{
     const j=JSON.parse(await f.text());const list=Array.isArray(j)?j:j.visite;
     if(!Array.isArray(list))throw 0;
     let nuovi=0,agg=0;
+    if(j&&j.territori&&typeof j.territori==='object'){for(const [t,m] of Object.entries(j.territori)){if(m&&typeof m.rientro==='string'&&(!meta[t]||(m.upd||0)>(meta[t].upd||0)))meta[t]={rientro:m.rientro,upd:m.upd||0}}saveMeta();dueRefresh()}
     for(const r of list){if(!r||typeof r.id!=='string'||typeof r.via!=='string')continue;
       const l=items[r.id];if(!l){items[r.id]=r;nuovi++}else if((r.updatedAt||0)>(l.updatedAt||0)){items[r.id]=r;agg++}}
     save();render();bkInfo();$('#bkMsg').textContent=`Ripristino fatto: ${nuovi} nuove, ${agg} aggiornate. Le visite già presenti più recenti sono state mantenute.`;
   }catch(err){$('#bkMsg').textContent='Questo file non è un backup valido.'}
 });
 
-load();render();bkInfo();
+/* ---- aggiungi la riconsegna al calendario dell'iPhone ---- */
+$('#icsBtn').addEventListener('click',async()=>{
+  const t=norm($('#terr').value);const v=meta[t]&&meta[t].rientro;const d=parseD(v);if(!d)return;
+  const ymd=x=>`${x.getFullYear()}${String(x.getMonth()+1).padStart(2,'0')}${String(x.getDate()).padStart(2,'0')}`;
+  const next=new Date(d);next.setDate(next.getDate()+1);
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const z=meta[t].zona||((live().find(r=>tKey(r)===t&&r.zona)||{}).zona||'');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Note di casa in casa//IT','CALSCALE:GREGORIAN','BEGIN:VEVENT',
+    `UID:riconsegna-${t.replace(/[^\w-]/g,'')}-${ymd(d)}@note-casa`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${ymd(d)}`,`DTEND;VALUE=DATE:${ymd(next)}`,
+    `SUMMARY:Riconsegna territorio ${t}${z?' ('+z+')':''}`,'DESCRIPTION:Promemoria creato da Note di casa in casa',
+    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Riconsegna territorio tra 7 giorni','TRIGGER:-P6DT15H','END:VALARM',
+    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Riconsegna territorio domani','TRIGGER:-PT15H','END:VALARM',
+    'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const res=await shareFile(new TextEncoder().encode(ics),`riconsegna-territorio-${slug(t)}.ics`,'text/calendar');
+  $('#dueInfo').textContent=res==='cancel'?'Annullato.':'Apri il file e scegli "Aggiungi tutto" per metterlo nel Calendario, con avviso 7 giorni prima e il giorno prima alle 9.';
+});
+
+load();render();bkInfo();dueRefresh();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
